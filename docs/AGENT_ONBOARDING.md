@@ -149,6 +149,14 @@ These come from the owner directly and from `docs/001_Project_Vision.md`.
 
 ## 7. Known defects — do not trust these numbers blindly
 
+> **Status update (2026-11-28, local working copy):** #1 is fixed. The
+> inventory signal is now `-tanh(z/3)` and no longer saturates
+> (`src/engines/scoring/composite_signal.py`). The geopolitical `as_of` is
+> now the newest event `last_update`, not the run date. Sizing now defaults
+> to `src/engines/strategy/prop_sizing.py`; Lucid is kept but is no longer
+> the default. The readout command is documented in `docs/AGENT_USAGE.md`.
+> Defects #2–#5 below are still open.
+
 Logged by the owner and still open. An agent reading the composite should
 know what is wrong with it:
 
