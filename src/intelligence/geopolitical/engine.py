@@ -244,6 +244,16 @@ class GeopoliticalIntelligenceEngine(Engine):
                     f"registry may need a refresh."
                 )
 
+            sev_date = ev.get("severity_last_assessed")
+            if sev_date:
+                sev_age = (today - date.fromisoformat(sev_date)).days
+                if sev_age > 10 and sev_date < ev["last_update"]:
+                    warnings.append(
+                        f"Event {ev['id']}: status confirmed {ev['last_update']} but "
+                        f"severity last assessed {sev_date} ({sev_age} days ago) — "
+                        f"owner re-score pending; as_of reflects status, not severity."
+                    )
+
             survival *= 1.0 - score
             contributions.append({
                 "id": ev["id"],
