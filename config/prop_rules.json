@@ -1,0 +1,44 @@
+{
+  "_schema": "Prop-account rules used by src/engines/strategy/prop_sizing.py (the DEFAULT sizing path). Copied from Jakob's verified sizing engine (/workspace/futures/sizing/sizing_engine.py, verified 2026-11-27). Rules are dated external facts: re-verify against the firm pages before funding and update last_verified. Lucid (config/lucid_rules.json) is kept but is not the default.",
+  "last_verified": "2026-11-27",
+  "default_accounts": ["ETF_DH_100K", "PHIDIAS_PREMIUM_100K", "ETF_DTF_100K"],
+  "default_fractions": [0.25, 0.33, 0.50],
+  "accounts": {
+    "ETF_DH_100K": {
+      "name": "Elite Trader Funding Diamond Hands 100K",
+      "dd_buffer": 3500.0, "dd_type": "EOD trailing",
+      "dll": 1500.0, "dll_hard": true,
+      "cap_minis": 2, "cap_micros": 20, "micro_per_mini": 10,
+      "notes": "DLL is a hard breach (touch = fail) until the $103,600 safety net; floor then locks at $100,100.",
+      "sources": ["https://elitetraderfunding.app/diamond-hands-evaluation",
+                  "https://elitetraderfunding.app/help/contract-limits"],
+      "verified": "2026-11-27"
+    },
+    "PHIDIAS_PREMIUM_100K": {
+      "name": "Phidias Premium 100K",
+      "dd_buffer": 3000.0, "dd_type": "EOD trailing",
+      "dll": null, "dll_hard": false,
+      "cap_minis": 14, "cap_micros": 140, "micro_per_mini": 10,
+      "notes": "No daily loss limit; funded 30% consistency rule; calendar spreads banned.",
+      "sources": ["https://phidiaspropfirm.com/rules"],
+      "verified": "2026-11-27"
+    },
+    "ETF_DTF_100K": {
+      "name": "Elite Trader Funding Direct-to-Funded 100K",
+      "dd_buffer": 5000.0, "dd_type": "static",
+      "dll": null, "dll_hard": false,
+      "cap_minis": 3, "cap_micros": 3, "micro_per_mini": 1,
+      "notes": "Static $5,000 drawdown, no DLL, micros count 1:1 against the 3-contract cap.",
+      "sources": ["https://elitetraderfunding.app/direct-to-funded",
+                  "https://elitetraderfunding.app/help/contract-limits",
+                  "https://elitetraderfunding.app/help/how-the-dtf-plan-works"],
+      "verified": "2026-11-27"
+    }
+  },
+  "instruments": {
+    "MCL": {"name": "CME Micro WTI Crude Oil", "usd_per_unit": 100.0, "unit": "$/bbl",
+            "tick": 0.01, "tick_usd": 1.0, "kind": "micro", "price_series": "CL=F"},
+    "CL":  {"name": "CME/NYMEX WTI Crude Oil", "usd_per_unit": 1000.0, "unit": "$/bbl",
+            "tick": 0.01, "tick_usd": 10.0, "kind": "mini", "price_series": "CL=F"}
+  }
+}
