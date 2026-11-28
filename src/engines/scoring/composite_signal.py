@@ -259,9 +259,9 @@ class CompositeSignalEngine(Engine):
         geo = GeopoliticalIntelligenceEngine().run()
         if geo.ok:
             d = geo.data
-            geo_stale = min(
+            geo_stale = d.get("staleness_days", min(
                 c["days_since_update"] for c in d["contributions"]
-            )
+            ))
             geo_signal = _clip(d["risk_score"] / 100.0, 0.0, 1.0)
             components.append({
                 "component": "geopolitical_risk",

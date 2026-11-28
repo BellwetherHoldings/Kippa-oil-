@@ -90,6 +90,7 @@ def test_geo_warns_when_severity_older_than_status(tmp_path):
     """A sourced status confirmation must not pass silently for a re-score."""
     from src.intelligence.geopolitical.engine import GeopoliticalIntelligenceEngine
     reg = ss.load_registry()
+    reg.pop("scoring", None)          # legacy-severity mode
     for ev in reg["events"]:
         if ev["id"] == "hormuz-closure-2026":
             ev["last_update"] = (date.today() - timedelta(days=1)).isoformat()
