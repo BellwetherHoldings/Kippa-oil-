@@ -33,7 +33,7 @@ python src/cli/oil.py readout run    # same as the first line
 The sections always appear in this order:
 
 1. **Freshness.** A header, plus a table of every composite component's `as_of` and age in days, plus the age of the newest `data/signal_log.jsonl` row. The readout is stale if any of these is more than 10 days old, a component is missing, or the composite is degraded.
-2. **Composite and direction gate.** The gate is long, flat or short at |0.20). When stale it reads `CONTEXT ONLY`, and the composite is shown for context only.
+2. **Composite and direction gate.** The gate is long, flat or short at |0.20|. When stale it reads `CONTEXT ONLY`, and the composite is shown for context only.
 3. **WTI context.**
    - CL=F front month, from Yahoo: delayed, continuous front month.
    - EIA RWTC Cushing spot.
