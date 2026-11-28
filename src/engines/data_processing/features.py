@@ -9,7 +9,8 @@ forecasting one consistent, leakage-free view of history.
 Columns:
     period          inventory week
     surprise_z      inventory surprise z-score at that week
-    entry_date      first price date on/after the period
+    entry_date      first price date on/after period + RELEASE_LAG_DAYS
+                    (after the EIA publication; see the lookahead note)
     entry_price     WTI close on entry_date
     momentum_5d     trailing 5-session return at entry (known at entry)
     vol_20d         trailing 20-session realized vol at entry (annualized)
@@ -35,6 +36,13 @@ from src.engines.base import DATA_DIR
 
 ANNUALIZATION = 252 ** 0.5
 
+# LOOKAHEAD FIX (2026-11-28 audit). `period` is the EIA week-ending FRIDAY;
+# the number is published the following Wednesday 10:30 ET (Thursday in
+# holiday weeks). Entering on/after `period` traded a figure ~3 sessions
+# before it existed. Entry is now the first session on/after period + 6 days
+# (Thursday close), which is never before publication.
+RELEASE_LAG_DAYS = 6
+
 # memoized on source mtimes: backtesting and forecasting both need the
 # panel in the same cycle — build it once, not twice
 _CACHE: tuple[tuple[float, float], pd.DataFrame] | None = None
@@ -56,7 +64,7 @@ def build_weekly_panel() -> pd.DataFrame:
     rows = []
     dates = prices["date"]
     for _, wk in surprise.dropna(subset=["surprise_z"]).iterrows():
-        idx = dates.searchsorted(wk["period"])
+        idx = dates.searchsorted(wk["period"] + pd.Timedelta(days=RELEASE_LAG_DAYS))
         # need 20 sessions of history and 21 of future around the entry
         if idx < 21 or idx + 21 >= len(prices):
             continue

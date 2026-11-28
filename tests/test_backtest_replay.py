@@ -27,15 +27,21 @@ from src.engines.backtesting import signal_log as slog
 
 def _write_panel(data_dir, *, edge: bool, weeks: int = 400, seed: int = 42):
     """Synthetic weekly panel. With edge=True the forward return is driven
-    by -surprise_z; with edge=False it is pure noise."""
+    by the PREVIOUS week's -surprise_z (tradeable after publication); with
+    edge=False it is pure noise."""
     rng = random.Random(seed)
     px = 50.0
     prices, zs = [], []
     d = date(2016, 1, 6)
+    prev_z = 0.0
     for _ in range(weeks):
         z = rng.gauss(0, 1)
         zs.append((d, z))
-        drift = (-0.4 * z * 0.01) if edge else 0.0
+        # The edge is planted AFTER publication: last week's z drives this
+        # week's drift. (Entry is period + 6 days since the 2026-11-28
+        # lookahead fix, i.e. the first session of the following week.)
+        drift = (-0.8 * prev_z * 0.01) if edge else 0.0
+        prev_z = z
         for _ in range(5):
             px *= (1 + drift / 5 + rng.gauss(0, 0.012))
             prices.append((d, round(px, 2)))
