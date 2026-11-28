@@ -168,6 +168,12 @@ def _backtest_replay(arg=None):
     replay.main([arg] if arg else [])
 
 
+def _backtest_edge(arg=None):
+    """Honest MCL edge test: costs, rolls, no lookahead, walk-forward, prop sim."""
+    from src.engines.backtesting import edge_test
+    edge_test.main(arg.split() if arg else [])
+
+
 def _backtest_gates(arg=None):
     """Sweep the entry gate against the replay panel, not the live log."""
     from src.engines.backtesting import gate_sweep
@@ -423,6 +429,7 @@ COMMANDS = {
     ("signal", "log"): _signal_log,
     ("signal", "logstats"): _signal_logstats,
     ("backtest", "replay"): _backtest_replay,
+    ("backtest", "edge"): _backtest_edge,
     ("backtest", "sim"): _backtest_sim,
     ("backtest", "gates"): _backtest_gates,
     ("backtest", "intraday"): _backtest_intraday,

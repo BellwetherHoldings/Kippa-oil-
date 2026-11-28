@@ -95,6 +95,32 @@ def size(account: dict[str, Any], spec: dict[str, Any], atr: float, gap: float,
     }
 
 
+def stop_aware_contracts(account: dict[str, Any], spec: dict[str, Any],
+                         gap_engine_n: int, stop_points: float, fraction: float,
+                         cost_rt: float = 0.0, dll_cushion: float = 0.9) -> dict[str, Any]:
+    """Cap the gap-engine count so a STOP-OUT stays inside the risk budget.
+
+    The gap engine sizes for an adverse weekend gap; it does not know where
+    the stop is. The 2026-11-28 edge test found that with a 2xATR stop the
+    gap-engine count put a single stop-out at or beyond the $1,500 DH daily
+    loss limit in most weeks. This adds two caps (the stop is never moved):
+
+        n * (stop$ + cost) <= fraction * buffer          (risk per trade)
+        n * (stop$ + cost) <= dll_cushion * DLL          (stop never touches DLL)
+    """
+    stop_usd = stop_points * spec["usd_per_unit"] + cost_rt
+    if stop_usd <= 0:
+        raise ValueError("stop distance must be positive")
+    by_risk = math.floor(fraction * account["dd_buffer"] / stop_usd)
+    by_dll = (math.floor(dll_cushion * account["dll"] / stop_usd)
+              if account.get("dll") else None)
+    caps = {"gap_engine": gap_engine_n, "risk_budget": by_risk, "stop<DLL": by_dll}
+    n = max(0, min(v for v in caps.values() if v is not None))
+    return {"contracts": n, "stop_usd_per_contract": round(stop_usd, 2),
+            "risk_at_stop_usd": round(n * stop_usd, 2), "caps": caps,
+            "binding": "/".join(k for k, v in caps.items() if v == n)}
+
+
 # ---------------------------------------------------------------------------
 # Market inputs: ATR(14, Wilder) and weekend-gap stats from CL=F daily OHLC
 # ---------------------------------------------------------------------------
@@ -109,14 +135,18 @@ def fetch_daily_ohlc(range_: str = "1y") -> tuple[list[tuple], dict[str, Any]]:
     res = resp.json()["chart"]["result"][0]
     meta = res["meta"]
     q = res["indicators"]["quote"][0]
-    off = meta.get("gmtoffset", 0)
-    today_exch = (datetime.now(timezone.utc) + timedelta(seconds=off)).date()
+    # TIMEZONE FIX (2026-11-28 audit): the old code added the CURRENT
+    # gmtoffset to every bar, so in winter every summer (EDT) bar landed on
+    # the previous calendar day. Convert each bar in the exchange zone.
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo(meta.get("exchangeTimezoneName") or "America/New_York")
+    today_exch = datetime.now(tz).date()
     rows = []
     for t, o, h, l, c in zip(res["timestamp"], q["open"], q["high"],
                              q["low"], q["close"]):
         if None in (o, h, l, c):
             continue
-        day = datetime.fromtimestamp(t + off, timezone.utc).date()
+        day = datetime.fromtimestamp(t, tz).date()
         if day >= today_exch:
             continue
         rows.append((day, o, h, l, c))
