@@ -241,15 +241,12 @@ def _to_frame(
 # EIA: generic series fetch (v1-style series IDs via the v2 passthrough)
 # ---------------------------------------------------------------------------
 
-def get_series(series_id: str, start: str = "2010-01-01") -> pd.DataFrame:
+def _keyed_series(series_id: str, start: str = "2010-01-01") -> pd.DataFrame:
     """
     Fetch any EIA series by its v1-style ID (e.g. 'PET.WPULEUS3.W') via the
     v2 /seriesid/ passthrough. Returns columns: period, value (sorted asc).
-    Without an API key, falls back to the public history spreadsheet.
+    Keyed EIA v2 API path only; the public get_* wrapper adds the keyless fallback.
     """
-    if not has_api_key():
-        code, freq = _split_series_id(series_id)
-        return _public_xls(code, freq, start)
     rows = _paginate_eia(
         f"https://api.eia.gov/v2/seriesid/{series_id}",
         {"start": start},
@@ -272,18 +269,14 @@ def get_series(series_id: str, start: str = "2010-01-01") -> pd.DataFrame:
 # EIA: weekly crude inventories
 # ---------------------------------------------------------------------------
 
-def get_crude_inventories(start: str = "2010-01-01") -> pd.DataFrame:
+def _keyed_crude_inventories(start: str = "2010-01-01") -> pd.DataFrame:
     """
     Fetch weekly U.S. commercial crude inventories (ex-SPR) from EIA v2 API.
     Series WCESTUS1 — thousand barrels.
 
     Returns columns: period, value, weekly_change.
-    Without an API key, falls back to the public history spreadsheet.
+    Keyed EIA v2 API path only; the public get_* wrapper adds the keyless fallback.
     """
-    if not has_api_key():
-        df = _public_xls(INVENTORY_SERIES, "w", start)
-        df["weekly_change"] = df["value"].diff()
-        return df
     rows = _paginate_eia(
         EIA_INVENTORY_URL,
         {
@@ -304,17 +297,14 @@ def get_crude_inventories(start: str = "2010-01-01") -> pd.DataFrame:
 # EIA: WTI spot prices
 # ---------------------------------------------------------------------------
 
-def get_wti_prices(start: str = "2010-01-01") -> pd.DataFrame:
+def _keyed_wti_prices(start: str = "2010-01-01") -> pd.DataFrame:
     """
     Fetch WTI Cushing spot price FOB (daily) from EIA v2 API.
     Series RWTC — dollars per barrel.
 
     Returns columns: date, close.
-    Without an API key, falls back to the public history spreadsheet.
+    Keyed EIA v2 API path only; the public get_* wrapper adds the keyless fallback.
     """
-    if not has_api_key():
-        df = _public_xls(WTI_SPOT_SERIES, "d", start)
-        return df.rename(columns={"period": "date", "value": "close"})
     rows = _paginate_eia(
         EIA_SPOT_PRICE_URL,
         {
@@ -329,6 +319,58 @@ def get_wti_prices(start: str = "2010-01-01") -> pd.DataFrame:
     return _to_frame(rows, "date", "close", "WTI price")
 
 
+# ---------------------------------------------------------------------------
+# Public entry points: keyed API when EIA_API_KEY is set, keyless fallback
+# otherwise AND whenever the keyed call fails (bad/expired key, quota, 403).
+# The key is never logged: error messages from _paginate_eia are already
+# stripped of the request URL, and _SOURCE_LOG stores only booleans/paths.
+# ---------------------------------------------------------------------------
+
+def _with_fallback(code: str, keyed, public):
+    if has_api_key():
+        try:
+            df = keyed()
+            _SOURCE_LOG[code] = {"path": "keyed_api",
+                                 "last_period": str(pd.to_datetime(
+                                     df.iloc[-1, 0]).date()),
+                                 "rows": len(df)}
+            return df
+        except RuntimeError as exc:
+            note = str(exc)
+            key = os.getenv("EIA_API_KEY") or ""
+            if key and key in note:            # belt and braces
+                note = note.replace(key, "<redacted>")
+            df = public()
+            _SOURCE_LOG[code]["keyed_api_error"] = note[:200]
+            return df
+    return public()
+
+
+def get_series(series_id: str, start: str = "2010-01-01") -> pd.DataFrame:
+    """Any EIA series by v1-style id ('PET.WPULEUS3.W'): columns period, value."""
+    code, freq = _split_series_id(series_id)
+    return _with_fallback(code, lambda: _keyed_series(series_id, start),
+                          lambda: _public_xls(code, freq, start))
+
+
+def get_crude_inventories(start: str = "2010-01-01") -> pd.DataFrame:
+    """Weekly US commercial crude ex-SPR (WCESTUS1, kbbl): period, value, weekly_change."""
+    def public():
+        df = _public_xls(INVENTORY_SERIES, "w", start)
+        df["weekly_change"] = df["value"].diff()
+        return df
+    return _with_fallback(INVENTORY_SERIES,
+                          lambda: _keyed_crude_inventories(start), public)
+
+
+def get_wti_prices(start: str = "2010-01-01") -> pd.DataFrame:
+    """WTI Cushing spot (RWTC, $/bbl): date, close."""
+    return _with_fallback(
+        WTI_SPOT_SERIES, lambda: _keyed_wti_prices(start),
+        lambda: _public_xls(WTI_SPOT_SERIES, "d", start).rename(
+            columns={"period": "date", "value": "close"}))
+
+
 def _write_source_log() -> None:
     """Record which path (keyed API or public spreadsheet) produced the data."""
     import json
@@ -336,7 +378,7 @@ def _write_source_log() -> None:
     out = {
         "written_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "api_key_configured": has_api_key(),   # boolean only, never the key
-        "series": _SOURCE_LOG or {"_note": "keyed EIA v2 API path used"},
+        "series": _SOURCE_LOG,
     }
     (DATA_DIR / "eia_source.json").write_text(json.dumps(out, indent=2))
 
@@ -349,7 +391,8 @@ def main() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
     print("Pulling EIA weekly crude inventories (ex-SPR)"
-          + ("" if has_api_key() else " via public no-key spreadsheets") + "...")
+          + (" via EIA API key (keyless fallback on failure)" if has_api_key()
+             else " via public no-key spreadsheets") + "...")
     inv = get_crude_inventories()
     inv_path = DATA_DIR / "crude_inventories.csv"
     inv.to_csv(inv_path, index=False)
