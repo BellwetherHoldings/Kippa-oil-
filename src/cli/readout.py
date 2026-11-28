@@ -569,6 +569,9 @@ def to_markdown(r: dict[str, Any]) -> str:
         L.append("")
         L.append("0 = untradeable at that fraction (the stop is never shrunk to fit). "
                  "Rules: config/prop_rules.json, re-verify before funding.")
+        L.append("These are WEEKEND-GAP counts only. They ignore the stop; the trade plan "
+                 "(src/cli/plan.py / brief.py) caps them so a 2xATR stop-out stays inside "
+                 "the risk budget and 0.9 x DLL. Use the plan's number, never this one alone.")
     if r.get("composite_warnings"):
         L += ["", "### Engine warnings (from data/composite_signal.json)", ""]
         L += [f"- {x}" for x in r["composite_warnings"]]

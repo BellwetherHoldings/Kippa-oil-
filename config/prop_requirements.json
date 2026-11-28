@@ -1,0 +1,34 @@
+{
+  "_schema": "Activity, consistency, payout and conduct requirements per account, used by the trade plan and the journal. Every fact carries status (verified | unverified), source and checked date. Verified = read on the firm's own page on that date. Re-verify before relying on it; firms change rules.",
+  "accounts": {
+    "ETF_DH_100K": {
+      "profit_target_usd": {"value": 5000, "status": "verified", "source": "https://elitetraderfunding.app/diamond-hands-evaluation", "checked": "2026-11-27"},
+      "min_trading_days_eval": {"value": 5, "status": "verified", "source": "https://elitetraderfunding.app/help/how-the-revamped-diamond-hands-plan-works", "checked": "2026-11-28", "note": "Any day you place a trade qualifies; Sunday evening and Monday are one trading day."},
+      "weekly_trade_requirement": {"value": "At least 1 genuine trade per calendar week; scratch trades to reset the clock do not count; otherwise file the self-serve trading-break form (once per quarter).", "status": "verified", "source": "https://elitetraderfunding.app/terms-of-service (Mandatory 30-Day Login/Weekly Trading Policy; Genuine Activity)", "checked": "2026-11-27"},
+      "atd_rule_funded": {"value": {"min_realized_usd": 250, "min_pct_of_best_day": 0.30, "required_per_cycle": [8, 10, 10, 10]}, "status": "verified", "source": "https://elitetraderfunding.app/help/consistency-rule-and-active-trade-days-atd-explained", "checked": "2026-11-28", "note": "For evaluations purchased on/after 2026-10-02 14:00 PT. Older purchases: $200 and 23%."},
+      "consistency_cap": {"value": null, "status": "verified", "source": "https://elitetraderfunding.app/help/consistency-rule-and-active-trade-days-atd-explained", "checked": "2026-11-28", "note": "No best-day cap on Diamond Hands; the 30% only decides whether a day counts as an ATD."},
+      "safety_net_usd": {"value": 3600, "status": "verified", "source": "https://elitetraderfunding.app/diamond-hands-evaluation", "checked": "2026-11-27", "note": "Funded: realized profit = max drawdown + $100; then DLL removed and drawdown stops."},
+      "news_trading": {"value": "allowed, no restrictions", "status": "verified", "source": "https://elitetraderfunding.app/help/trading-major-economic-releases", "checked": "2026-11-28"},
+      "conduct": {"value": "Trades >= 10 seconds; no martingale/DCA into losers; hold overnight allowed on DH.", "status": "verified", "source": "https://elitetraderfunding.app/help/consistency-rule-and-active-trade-days-atd-explained", "checked": "2026-11-28"},
+      "automation": {"value": "ToS (ac): no AI, bots, automated systems or trade copiers unless authorized in writing; (x): no third party may manage or execute trades. Kippa is decision support only; Jakob places every order.", "status": "verified", "source": "https://elitetraderfunding.app/terms-of-service", "checked": "2026-11-27"}
+    },
+    "ETF_DTF_100K": {
+      "atd_rule_funded": {"value": {"min_realized_usd": 500, "min_pct_of_best_day": 0.50, "required_per_cycle": [20]}, "status": "verified", "source": "https://elitetraderfunding.app/help/consistency-rule-and-active-trade-days-atd-explained", "checked": "2026-11-28"},
+      "safety_net_usd": {"value": 5100, "status": "verified", "source": "https://elitetraderfunding.app/help/consistency-rule-and-active-trade-days-atd-explained", "checked": "2026-11-28"},
+      "weekly_trade_requirement": {"value": "At least 1 genuine trade per calendar week (ETF ToS).", "status": "verified", "source": "https://elitetraderfunding.app/terms-of-service", "checked": "2026-11-27"},
+      "news_trading": {"value": "allowed, no restrictions", "status": "verified", "source": "https://elitetraderfunding.app/help/trading-major-economic-releases", "checked": "2026-11-28"},
+      "automation": {"value": "Same ETF ToS (ac)/(x) restrictions.", "status": "verified", "source": "https://elitetraderfunding.app/terms-of-service", "checked": "2026-11-27"},
+      "profit_target_usd": {"value": null, "status": "unverified", "source": null, "checked": null, "note": "Direct-to-funded: no evaluation target recorded here."}
+    },
+    "PHIDIAS_PREMIUM_100K": {
+      "consistency_cap": {"value": {"max_best_day_pct_of_total": 0.30, "min_calc_days": 4, "applies_to": "CASH (funded) accounts"}, "status": "verified", "source": "https://phidiaspropfirm.com/rules", "checked": "2026-11-27"},
+      "min_trading_days_eval": {"value": 3, "status": "verified", "source": "https://phidiaspropfirm.com/rules", "checked": "2026-11-27"},
+      "payout": {"value": {"min_withdrawal_usd": 500, "trading_days_between_payouts": 5}, "status": "verified", "source": "https://phidiaspropfirm.com/rules", "checked": "2026-11-27"},
+      "news_trading": {"value": "permitted on all account types", "status": "verified", "source": "https://phidiaspropfirm.com/rules", "checked": "2026-11-27"},
+      "trailing_lock_usd": {"value": 100100, "status": "verified", "source": "https://phidiaspropfirm.com/rules", "checked": "2026-11-27", "note": "EOD drawdown stops trailing at $100,100 on a 100K account."},
+      "automation": {"value": "No automated / HFT trading (rules section 'No Automated / HFT Trading').", "status": "verified", "source": "https://phidiaspropfirm.com/rules", "checked": "2026-11-27"},
+      "weekly_trade_requirement": {"value": null, "status": "unverified", "source": null, "checked": null, "note": "No weekly activity rule found in the saved Phidias rules page."},
+      "profit_target_usd": {"value": null, "status": "unverified", "source": null, "checked": null, "note": "Not found in the saved rules text; check the account dashboard."}
+    }
+  }
+}

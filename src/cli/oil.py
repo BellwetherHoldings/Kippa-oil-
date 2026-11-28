@@ -38,6 +38,9 @@ Governed by docs/016_CLI.md. Commands:
     oil discord report <p> Upload a report file to Discord
     oil reports index      Rebuild reports/INDEX.md (the archive catalogue)
     oil system status      Last full-system board
+    oil brief run          Morning brief: readout + manual trade plan + journal
+    oil plan show          Manual trade plan from data/readout.json
+    oil journal status     Journal vs prop rules (full CLI: src/cli/journal.py)
 
 Usage:
     python src/cli/oil.py <module> <command> [arg]
@@ -364,6 +367,24 @@ def _readout_run(arg=None):
     raise SystemExit(code)
 
 
+def _brief_run(arg=None):
+    """Morning brief: readout + manual trade plan + journal (src/cli/brief.py)."""
+    from src.cli import brief
+    raise SystemExit(brief.main(arg.split() if arg else []))
+
+
+def _plan_show(arg=None):
+    """Manual trade plan from data/readout.json (src/cli/plan.py)."""
+    from src.cli import plan
+    raise SystemExit(plan.main(arg.split() if arg else []))
+
+
+def _journal_status(arg=None):
+    """Journal status vs prop rules (src/cli/journal.py status)."""
+    from src.cli import journal
+    raise SystemExit(journal.main(["status"] + (arg.split() if arg else [])))
+
+
 def _prop_size(arg=None):
     """DEFAULT sizing: MCL on ETF DH / Phidias Premium / ETF DTF (config/prop_rules.json)."""
     from src.engines.strategy import prop_sizing
@@ -434,6 +455,9 @@ COMMANDS = {
     ("backtest", "gates"): _backtest_gates,
     ("backtest", "intraday"): _backtest_intraday,
     ("readout", "run"): _readout_run,
+    ("brief", "run"): _brief_run,
+    ("plan", "show"): _plan_show,
+    ("journal", "status"): _journal_status,
     ("prop", "size"): _prop_size,
     ("prop", "rules"): _prop_rules,
     ("lucid", "signal"): _lucid_signal,
