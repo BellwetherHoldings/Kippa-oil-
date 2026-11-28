@@ -21,6 +21,11 @@ Sections, in this order:
 
 Writes data/readout.json and data/readout.md (both gitignored).
 Exit codes: 0 = fresh, 2 = stale (context only), 1 = readout failed.
+JSON contract (schema_version 2): top-level keys schema_version, status
+("fresh" | "stale" | "error"), exit_code, generated_local, timezone, header,
+staleness, sourced_evidence, diff (null unless --diff-previous), refresh,
+composite, composite_warnings, wti, sizing, calendar. On failure only
+schema_version, status, exit_code, error and generated_local are written.
 No prompts; no secrets are read into the output.
 """
 
@@ -177,6 +182,91 @@ def staleness(comp: dict[str, Any] | None, today: date) -> dict[str, Any]:
             "signal_log_newest_row_utc": log_at, "signal_log_age_days": log_age}
 
 
+def sourced_evidence(today: date) -> dict[str, Any]:
+    """Newest DATED source per event and chokepoint (registry source_refs).
+    Informational: shows which parts of the geo input are actually sourced
+    and how old each severity assessment is."""
+    from src.intelligence.geopolitical import strait_status as ss
+    reg = ss.load_registry()
+    ns = ss.newest_sourced(reg)
+
+    def age(d):
+        return (today - date.fromisoformat(d)).days if d else None
+    events = []
+    for ev in reg.get("events", []):
+        if ev.get("status") not in ("active", "monitoring"):
+            continue
+        src = ns["events"].get(ev["id"])
+        events.append({"id": ev["id"], "status": ev["status"],
+                       "last_sourced": src, "sourced_days_old": age(src),
+                       "last_update": ev.get("last_update"),
+                       "severity_last_assessed": ev.get("severity_last_assessed"),
+                       "severity_days_old": age(ev.get("severity_last_assessed"))})
+    chokepoints = []
+    for cp in sorted({o.get("chokepoint") for o in reg.get("chokepoint_status", [])}):
+        latest = ss.latest_status(cp)
+        chokepoints.append({
+            "chokepoint": cp,
+            "latest_observation": latest["observed_date"] if latest else None,
+            "days_old": age(latest["observed_date"]) if latest else None,
+            "capacity_percent": latest.get("estimated_shipping_capacity_percent") if latest else None,
+            "dated_source": bool(latest and latest.get("source_refs")),
+            "newest_sourced_observation": ns["chokepoints"].get(cp)})
+    return {"newest_sourced_date": ns["overall"],
+            "newest_sourced_days_old": age(ns["overall"]),
+            "events": events, "chokepoints": chokepoints}
+
+
+DIFF_FIELDS = ("signal", "as_of", "confidence", "effective_weight")
+
+
+def diff_previous(prev: dict[str, Any] | None, comp: dict[str, Any] | None,
+                  cl_close: float | None = None) -> dict[str, Any]:
+    """Changes between the previous signal_log row and the current composite.
+    Pure function so a weekly job can diff week over week."""
+    if prev is None or comp is None:
+        return {"available": False,
+                "reason": "no previous signal_log row" if prev is None
+                else "composite not published"}
+    cur = {c["component"]: c for c in comp.get("components", [])}
+    old = prev.get("components") or {}
+    comps = {}
+    for name in sorted(set(cur) | set(old)):
+        a, b = old.get(name), cur.get(name)
+        if a is None or b is None:
+            comps[name] = {"change": "added" if a is None else "removed"}
+            continue
+        row = {}
+        for f in DIFF_FIELDS:
+            if a.get(f) != b.get(f):
+                row[f] = {"from": a.get(f), "to": b.get(f)}
+                if isinstance(a.get(f), (int, float)) and isinstance(b.get(f), (int, float)):
+                    row[f]["delta"] = round(b[f] - a[f], 4)
+        if row:
+            comps[name] = row
+    c0, c1 = prev.get("composite"), comp.get("composite_score")
+    out = {
+        "available": True,
+        "previous_row_utc": prev.get("at"),
+        "previous_trigger": prev.get("trigger"),
+        "composite": {"from": c0, "to": c1,
+                      "delta": round(c1 - c0, 4) if None not in (c0, c1) else None},
+        "label": {"from": prev.get("label"), "to": comp.get("label")},
+        "raw_gate": {"from": _raw_gate(c0), "to": _raw_gate(c1)},
+        "components": comps,
+    }
+    if prev.get("wti") is not None and cl_close is not None:
+        out["wti"] = {"from": prev["wti"], "to": cl_close,
+                      "delta": round(cl_close - prev["wti"], 2)}
+    return out
+
+
+def _raw_gate(score: float | None) -> str | None:
+    if score is None:
+        return None
+    return "long" if score >= GATE else "short" if score <= -GATE else "flat"
+
+
 def gate(comp: dict[str, Any] | None, stale: bool) -> dict[str, Any]:
     if comp is None:
         return {"composite": None, "label": None, "gate": "UNAVAILABLE"}
@@ -294,21 +384,34 @@ def calendar(ctx: dict[str, Any], today: date) -> dict[str, Any]:
     }
 
 
-def build(do_refresh: bool = True, capture: bool = False) -> dict[str, Any]:
+SCHEMA_VERSION = 2
+EXIT_FRESH, EXIT_ERROR, EXIT_STALE = 0, 1, 2
+
+
+def build(do_refresh: bool = True, capture: bool = False,
+          diff: bool = False) -> dict[str, Any]:
     today = _today()
     steps = refresh() if do_refresh else [{"step": "refresh", "ok": None,
                                            "note": "skipped (--no-refresh)"}]
     comp = _artifact("composite_signal")
+    prev = _last_log_row()            # read BEFORE any capture
     if capture and comp is not None:
         from src.engines.backtesting import signal_log
         signal_log.capture(trigger="readout")
     st = staleness(comp, today)
     ctx = wti_context()
+    stale = st["stale"]
     return {
+        "schema_version": SCHEMA_VERSION,
+        "status": "stale" if stale else "fresh",
+        "exit_code": EXIT_STALE if stale else EXIT_FRESH,
         "generated_local": datetime.now(TZ).isoformat(timespec="seconds"),
         "timezone": "America/Chicago",
         "header": STALE_HEADER if st["stale"] else FRESH_HEADER,
         "staleness": st,
+        "sourced_evidence": sourced_evidence(today),
+        "diff": diff_previous(prev, comp, (ctx.get("cl_front") or {}).get("close"))
+                if diff else None,
         "refresh": steps,
         "composite": gate(comp, st["stale"]),
         "composite_warnings": _warnings("composite_signal"),
@@ -338,6 +441,23 @@ def to_markdown(r: dict[str, Any]) -> str:
     L.append(f"| signal_log newest row | {st['signal_log_newest_row_utc'] or '—'} | "
              f"{st['signal_log_age_days'] if st['signal_log_age_days'] is not None else '—'} | "
              f"{'YES' if (st['signal_log_age_days'] is None or st['signal_log_age_days'] > 10) else 'no'} |")
+    se = r.get("sourced_evidence")
+    if se:
+        L += ["", f"Newest dated source in the geo registry: {se['newest_sourced_date'] or 'none'}"
+              + (f" ({se['newest_sourced_days_old']}d old)" if se["newest_sourced_date"] else ""),
+              "", "| Chokepoint | Latest observation | Days old | Capacity % | Dated source |",
+              "|---|---|---|---|---|"]
+        for c in se["chokepoints"]:
+            L.append(f"| {c['chokepoint']} | {c['latest_observation'] or '—'} | "
+                     f"{c['days_old'] if c['days_old'] is not None else '—'} | "
+                     f"{c['capacity_percent'] if c['capacity_percent'] is not None else '—'} | "
+                     f"{'yes' if c['dated_source'] else 'NO (legacy entry)'} |")
+        L += ["", "| Event | Status | Last dated source | Days old | Severity last assessed |",
+              "|---|---|---|---|---|"]
+        for e in se["events"]:
+            L.append(f"| {e['id']} | {e['status']} | {e['last_sourced'] or 'none'} | "
+                     f"{e['sourced_days_old'] if e['sourced_days_old'] is not None else '—'} | "
+                     f"{e['severity_last_assessed'] or '—'} |")
     failed = [s for s in r["refresh"] if s.get("ok") is False]
     L += ["", "Refresh: " + ", ".join(
         f"{s['step']} {'ok' if s.get('ok') else ('FAILED' if s.get('ok') is False else 'skipped')}"
@@ -398,6 +518,30 @@ def to_markdown(r: dict[str, Any]) -> str:
                 if wp["date"] else f" ({wp['status']})"))
     sp = cal["steo"]
     L.append(f"- STEO: {sp['date'] or 'unknown'} ({sp['status']})")
+    d = r.get("diff")
+    if d is not None:
+        L += ["", "## (f) Changes since the previous signal_log row", ""]
+        if not d["available"]:
+            L.append(f"Not available: {d['reason']}.")
+        else:
+            c = d["composite"]
+            L.append(f"- Previous row: {d['previous_row_utc']} ({d['previous_trigger']})")
+            L.append(f"- Composite {c['from']} → {c['to']}"
+                     + (f" (Δ {c['delta']:+.3f})" if c["delta"] is not None else ""))
+            L.append(f"- Label {d['label']['from']} → {d['label']['to']}; raw gate "
+                     f"{d['raw_gate']['from']} → {d['raw_gate']['to']}")
+            if d.get("wti"):
+                L.append(f"- WTI {d['wti']['from']} → {d['wti']['to']} (Δ {d['wti']['delta']:+.2f})")
+            if d["components"]:
+                L += ["", "| Component | Field | From | To |", "|---|---|---|---|"]
+                for name, ch in d["components"].items():
+                    if "change" in ch:
+                        L.append(f"| {name} | — | {ch['change']} | |")
+                        continue
+                    for f, v in ch.items():
+                        L.append(f"| {name} | {f} | {v['from']} | {v['to']} |")
+            else:
+                L.append("- No component changes.")
     return "\n".join(L) + "\n"
 
 
@@ -407,20 +551,33 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--capture", action="store_true",
                     help="append this cycle to data/signal_log.jsonl")
     ap.add_argument("--json", action="store_true", help="print JSON instead of markdown")
+    ap.add_argument("--diff-previous", action="store_true",
+                    help="add section (f): changes since the last signal_log row "
+                         "(read before --capture appends a new one)")
     ap.add_argument("--out-md", default=str(DATA / "readout.md"))
     ap.add_argument("--out-json", default=str(DATA / "readout.json"))
     a = ap.parse_args(argv)
     try:
-        r = build(do_refresh=not a.no_refresh, capture=a.capture)
+        r = build(do_refresh=not a.no_refresh, capture=a.capture,
+                  diff=a.diff_previous)
     except Exception as exc:  # noqa: BLE001
-        print(f"readout failed: {type(exc).__name__}: {exc}", file=sys.stderr)
-        return 1
+        msg = f"{type(exc).__name__}: {exc}"
+        print(f"readout failed: {msg}", file=sys.stderr)
+        try:  # keep the JSON contract even on failure
+            Path(a.out_json).write_text(json.dumps({
+                "schema_version": SCHEMA_VERSION, "status": "error",
+                "exit_code": EXIT_ERROR, "error": msg[:500],
+                "generated_local": datetime.now(TZ).isoformat(timespec="seconds")},
+                indent=2))
+        except OSError:
+            pass
+        return EXIT_ERROR
     md = to_markdown(r)
     Path(a.out_md).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out_md).write_text(md)
     Path(a.out_json).write_text(json.dumps(r, indent=2, default=str))
     print(json.dumps(r, indent=2, default=str) if a.json else md)
-    return 2 if r["staleness"]["stale"] else 0
+    return r["exit_code"]
 
 
 if __name__ == "__main__":
