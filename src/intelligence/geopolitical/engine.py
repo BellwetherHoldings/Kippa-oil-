@@ -278,7 +278,11 @@ class GeopoliticalIntelligenceEngine(Engine):
         data = {
             "risk_score": risk_score,
             "risk_level": _risk_level(risk_score),
-            "as_of": today.isoformat(),
+            # as_of is the EVIDENCE date: the newest last_update among the
+            # scored events. It used to be the run date, which made a 98-day
+            # old registry look fresh in every downstream as_of column.
+            "as_of": max(c["last_update"] for c in contributions),
+            "run_date": today.isoformat(),
             "direction_for_prices": "bullish" if risk_score >= 40 else "neutral",
             "active_events": sum(1 for c in contributions if c["status"] == "active"),
             "monitoring_events": sum(1 for c in contributions if c["status"] == "monitoring"),
