@@ -85,8 +85,10 @@ class StatusValidationError(ValueError):
     """Raised when a classification does not satisfy the schema."""
 
 
-def validate_status(obj: dict[str, Any]) -> list[str]:
-    """Validate a classification. Returns warnings; raises on hard errors."""
+def validate_status(obj: dict[str, Any],
+                    require_source_refs: bool = False) -> list[str]:
+    """Validate a classification. Returns warnings; raises on hard errors.
+    With require_source_refs, dated source_refs are mandatory."""
     warnings: list[str] = []
 
     for field, allowed in REQUIRED_FIELDS.items():
@@ -111,6 +113,10 @@ def validate_status(obj: dict[str, Any]) -> list[str]:
             "classification needs at least one source URL (invariant: no "
             "unverified data may drive a score)")
 
+    if "source_refs" in obj or require_source_refs:
+        validate_source_refs(obj.get("source_refs"))
+    validate_capacity_basis(obj)
+
     lo, hi = STATUS_CAPACITY_BAND[obj["strait_status"]]
     if not lo <= cap <= hi:
         warnings.append(
@@ -118,6 +124,83 @@ def validate_status(obj: dict[str, Any]) -> list[str]:
             f"status '{obj['strait_status']}' — check the classification.")
 
     return warnings
+
+
+# --- dated sources -----------------------------------------------------------
+# Every entry written from 2026-11-28 on carries `source_refs`: a list of
+# {url, published (YYYY-MM-DD), publisher, claim}. `claim` quotes or closely
+# paraphrases what the source says, so a reviewer can check the number
+# against the page. A capacity figure may also carry `capacity_basis`
+# {metric, value, baseline, unit, publisher_percent}; when value and baseline
+# are given, the stored percent must match value/baseline (±1 pt), which
+# makes an invented capacity detectable.
+
+SOURCE_REF_FIELDS = ("url", "published", "publisher", "claim")
+
+
+def validate_source_refs(refs: Any, today: date | None = None) -> None:
+    today = today or date.today()
+    if not isinstance(refs, list) or not refs:
+        raise StatusValidationError("source_refs must be a non-empty list")
+    for i, r in enumerate(refs):
+        if not isinstance(r, dict):
+            raise StatusValidationError(f"source_refs[{i}] must be an object")
+        for f in SOURCE_REF_FIELDS:
+            if not r.get(f):
+                raise StatusValidationError(f"source_refs[{i}] missing '{f}'")
+        if not str(r["url"]).startswith(("http://", "https://")):
+            raise StatusValidationError(f"source_refs[{i}].url is not a URL")
+        try:
+            pub = date.fromisoformat(r["published"])
+        except ValueError:
+            raise StatusValidationError(
+                f"source_refs[{i}].published must be YYYY-MM-DD") from None
+        if pub > today:
+            raise StatusValidationError(
+                f"source_refs[{i}].published {pub} is in the future")
+
+
+def validate_capacity_basis(obj: dict[str, Any]) -> None:
+    cb = obj.get("capacity_basis")
+    if cb is None:
+        return
+    for f in ("metric", "unit"):
+        if not cb.get(f):
+            raise StatusValidationError(f"capacity_basis missing '{f}'")
+    cap = float(obj["estimated_shipping_capacity_percent"])
+    if cb.get("value") is not None and cb.get("baseline"):
+        implied = 100.0 * float(cb["value"]) / float(cb["baseline"])
+        if abs(implied - cap) > 1.0:
+            raise StatusValidationError(
+                f"capacity {cap}% does not match capacity_basis "
+                f"{cb['value']}/{cb['baseline']} = {implied:.1f}%")
+    if cb.get("publisher_percent") is not None and \
+            abs(float(cb["publisher_percent"]) - cap) > 1.0:
+        raise StatusValidationError(
+            f"capacity {cap}% differs from publisher's stated "
+            f"{cb['publisher_percent']}%")
+
+
+def newest_sourced(reg: dict[str, Any]) -> dict[str, Any]:
+    """Newest dated-source evidence in the registry: per event, per
+    chokepoint, and overall. Entries without source_refs are ignored."""
+    events = {}
+    for ev in reg.get("events", []):
+        dates = [r["published"] for r in ev.get("source_refs", [])
+                 if r.get("published")]
+        events[ev["id"]] = max(dates) if dates else None
+    chokepoints: dict[str, str | None] = {}
+    for o in reg.get("chokepoint_status", []):
+        cp = o.get("chokepoint")
+        if o.get("source_refs"):
+            prev = chokepoints.get(cp)
+            if prev is None or o["observed_date"] > prev:
+                chokepoints[cp] = o["observed_date"]
+        else:
+            chokepoints.setdefault(cp, None)
+    vals = [d for d in [*events.values(), *chokepoints.values()] if d]
+    return {"events": events, "chokepoints": chokepoints,
+            "overall": max(vals) if vals else None}
 
 
 def load_registry(path: Path = REGISTRY_PATH) -> dict[str, Any]:
@@ -142,9 +225,10 @@ def latest_status(chokepoint: str = "strait_of_hormuz",
 
 def ingest(obj: dict[str, Any], chokepoint: str = "strait_of_hormuz",
            observed_date: str | None = None,
-           path: Path = REGISTRY_PATH) -> list[str]:
+           path: Path = REGISTRY_PATH,
+           require_source_refs: bool = False) -> list[str]:
     """Validate and append a classification to the registry. Returns warnings."""
-    warnings = validate_status(obj)
+    warnings = validate_status(obj, require_source_refs=require_source_refs)
     record = dict(obj)
     record["chokepoint"] = chokepoint
     record["observed_date"] = observed_date or date.today().isoformat()

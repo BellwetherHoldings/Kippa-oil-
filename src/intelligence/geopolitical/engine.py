@@ -259,6 +259,10 @@ class GeopoliticalIntelligenceEngine(Engine):
                 "confidence": ev["confidence"],
                 "last_update": ev["last_update"],
                 "days_since_update": staleness,
+                "last_sourced": max((r["published"] for r in
+                                     ev.get("source_refs", [])
+                                     if r.get("published")), default=None),
+                "severity_last_assessed": ev.get("severity_last_assessed"),
                 "instrument": ev.get("instrument"),
                 "summary": ev["description"][:200],
             })
@@ -283,6 +287,10 @@ class GeopoliticalIntelligenceEngine(Engine):
             # old registry look fresh in every downstream as_of column.
             "as_of": max(c["last_update"] for c in contributions),
             "run_date": today.isoformat(),
+            # newest DATED source (source_refs.published) across events and
+            # chokepoint observations; None for entries that predate the
+            # source_refs schema.
+            "newest_sourced": strait_status.newest_sourced(registry),
             "direction_for_prices": "bullish" if risk_score >= 40 else "neutral",
             "active_events": sum(1 for c in contributions if c["status"] == "active"),
             "monitoring_events": sum(1 for c in contributions if c["status"] == "monitoring"),
