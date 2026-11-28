@@ -1,4 +1,8 @@
 """
+NOT THE DEFAULT SIZING PATH. Jakob's accounts are ETF Diamond Hands /
+Phidias Premium / ETF DTF; the default is src/engines/strategy/prop_sizing.py
+(`oil prop size`). This Lucid engine is kept for reference only.
+
 Lucid Trading account engine — one CL signal or none, sized to survive the rules.
 
 Governed by docs/009_Strategy_System.md for the stance and docs/007_Risk_System.md

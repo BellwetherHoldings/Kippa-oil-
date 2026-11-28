@@ -70,6 +70,7 @@ def capture(trigger: str = "manual") -> dict[str, Any] | None:
             "effective_weight": c.get("effective_weight"),
             "as_of": c.get("as_of"),
             "staleness_days": c.get("staleness_days"),
+            **({"transform": c["transform"]} if c.get("transform") else {}),
         }
 
     # -- context that makes a row interpretable years from now ------------
@@ -83,12 +84,17 @@ def capture(trigger: str = "manual") -> dict[str, Any] | None:
     # damping factors are the platform's most opinionated transform;
     # log them explicitly so a later replay can strip or vary them
     damping = {}
-    for cp, cond in (geo.get("realized_conditions") or {}).items():
+    # The geo engine publishes these under "realized_impact" (older code
+    # read "realized_conditions", which never existed, so every row logged
+    # an empty dict). Both keys are accepted.
+    for cp, cond in (geo.get("realized_impact")
+                     or geo.get("realized_conditions") or {}).items():
         damping[cp] = {
             "capacity_percent": cond.get("capacity_percent"),
             "capacity_factor": cond.get("capacity_factor"),
             "inventory_factor": cond.get("inventory_factor"),
-            "damped_to": cond.get("damped_to"),
+            "damped_to": cond.get("combined_factor", cond.get("damped_to")),
+            "observed_date": cond.get("observed_date"),
         }
 
     row = {
@@ -101,10 +107,14 @@ def capture(trigger: str = "manual") -> dict[str, Any] | None:
         "components": components,
         "geo_risk": geo.get("risk_score"),
         "geo_chokepoints_disrupted": geo.get("chokepoints_disrupted"),
+        # geo publishes "contributions" with "event_score" (the old
+        # "contributing_events"/"contribution" keys never existed).
         "geo_event_contributions": {
-            e["id"]: e.get("contribution")
-            for e in (geo.get("contributing_events") or [])
+            e["id"]: e.get("event_score", e.get("contribution"))
+            for e in (geo.get("contributions")
+                      or geo.get("contributing_events") or [])
         },
+        "geo_evidence_as_of": geo.get("as_of"),
         "damping": damping,
         "supply_stress": supply.get("stress_score"),
         "risk_score": risk.get("risk_score"),

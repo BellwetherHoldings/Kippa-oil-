@@ -12,3 +12,6 @@ fastapi>=0.110
 uvicorn>=0.29
 httpx>=0.27
 numpy>=1.26
+
+# EIA keyless fallback: parses the public .xls history spreadsheets
+python-calamine>=0.2

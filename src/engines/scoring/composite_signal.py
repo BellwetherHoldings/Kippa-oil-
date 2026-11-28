@@ -9,7 +9,7 @@ Strait of Hormuz had just re-closed. No single signal may ever again be
 presented as the market view (anti-pattern: single-source dependence).
 
 Components (signal ∈ [-1, +1], positive = bullish for prices):
-    inventory_surprise   — weekly EIA surprise z-score, inverted
+    inventory_surprise   — weekly EIA surprise z-score, inverted, -tanh(z/3)
     price_momentum       — 5-day WTI return, scaled
     geopolitical_risk    — event-driven supply risk, mapped to [0, 1]
     chokepoint_capacity  — realized shipping capacity through the strait
@@ -92,6 +92,31 @@ EXPECTED_LAG_DAYS = {
     "macro_conditions": 6,      # daily FRED series with short lags
 }
 CONFIDENCE_FLOOR = 0.2
+
+# Inventory z -> signal transform (fixes known defect #1, saturation).
+# Old: clip(-z / 3.0) — every |z| >= 3 read exactly +/-1.000, so a z of 3.4
+# and a z of 8 were indistinguishable and partial mean-reversion above 3 was
+# invisible (research/2026-08-19_gate_and_saturation.md).
+# New: -tanh(z / 3.0). Same slope at the origin (1/3), so ordinary prints
+# (|z| <~ 1.5) read within ~0.03 of the old value; strictly monotonic and
+# never reaches +/-1, so extreme prints keep their ordering.
+#   z=1 -> 0.32 (was 0.33)   z=3 -> 0.76 (was 1.00)
+#   z=3.41 -> 0.81 (was 1.00)   z=8 -> 0.99 (was 1.00)
+# Historical rows in data/signal_log.jsonl are NOT rewritten: they record
+# what the old transform printed. Rows written after this change carry
+# "inventory_transform": "tanh_z_over_3" in the component detail.
+# Note: the replay panel (src/engines/backtesting/replay.py) uses tanh(-z)
+# (scale 1), which is a separate, pre-existing choice left unchanged so the
+# published backtest evidence stays reproducible.
+INVENTORY_Z_SCALE = 3.0
+INVENTORY_TRANSFORM = "tanh_z_over_3"
+
+
+def inventory_signal_from_z(z: float) -> float:
+    """Bounded, monotonic map from inventory surprise z to a bullish-positive
+    signal in (-1, +1). A build (z > 0) is bearish."""
+    import math
+    return -math.tanh(float(z) / INVENTORY_Z_SCALE)
 DECAY_DAYS = 21                 # days past expected lag to reach the floor
 
 LABELS = (
@@ -185,7 +210,7 @@ class CompositeSignalEngine(Engine):
             else:
                 latest = rows.iloc[-1]
                 inv_stale = (today - latest["period"].date()).days
-                inv_signal = _clip(-float(latest["surprise_z"]) / 3.0)
+                inv_signal = inventory_signal_from_z(latest["surprise_z"])
                 components.append({
                     "component": "inventory_surprise",
                     "signal": round(inv_signal, 3),
@@ -193,6 +218,7 @@ class CompositeSignalEngine(Engine):
                     "staleness_days": inv_stale,
                     "confidence": _freshness_confidence(
                         "inventory_surprise", inv_stale),
+                    "transform": INVENTORY_TRANSFORM,
                     "detail": f"surprise_z={latest['surprise_z']:+.2f} "
                               f"(surprise {latest['surprise']:+,.0f} kbbl "
                               f"vs seasonal)",

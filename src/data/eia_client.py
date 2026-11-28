@@ -18,6 +18,13 @@ Outputs:
 
 Governed by docs/004_Data_Layer.md. The API key is loaded from .env
 (gitignored) and is never logged, printed, or included in error messages.
+
+No-key fallback: when EIA_API_KEY is absent, every fetch in this module
+falls back to EIA's public, keyless history spreadsheets
+(https://www.eia.gov/dnav/pet/hist_xls/<SERIES><w|d>.xls) — the same
+series, published by EIA itself, the file behind each "Download Series
+History" link. Each pull records which path was used in
+data/eia_source.json so the provenance is never ambiguous.
 """
 
 from __future__ import annotations
@@ -65,6 +72,78 @@ def _api_key() -> str:
             "EIA_API_KEY not found. Add it to your .env file in the repo root."
         )
     return key
+
+
+def has_api_key() -> bool:
+    """True if an EIA key is configured. Never returns or logs the key."""
+    return bool(os.getenv("EIA_API_KEY"))
+
+
+# ---------------------------------------------------------------------------
+# Keyless public path: EIA "Download Series History" spreadsheets
+# ---------------------------------------------------------------------------
+
+PUBLIC_XLS_URL = "https://www.eia.gov/dnav/pet/hist_xls/{code}{freq}.xls"
+_SOURCE_LOG: dict[str, dict] = {}
+
+
+def _public_xls(code: str, freq: str, start: str = "2010-01-01") -> pd.DataFrame:
+    """
+    Fetch one EIA petroleum series from its public history spreadsheet.
+    code: EIA series code without prefix/suffix (e.g. 'WCESTUS1').
+    freq: 'w' (weekly) or 'd' (daily). Returns columns: period, value.
+    """
+    import io
+
+    url = PUBLIC_XLS_URL.format(code=code, freq=freq)
+    with _session() as session:
+        try:
+            resp = session.get(url, timeout=REQUEST_TIMEOUT * 2,
+                               headers={"User-Agent": "Mozilla/5.0"})
+            resp.raise_for_status()
+        except requests.RequestException as exc:
+            status = getattr(exc.response, "status_code", "n/a")
+            raise RuntimeError(
+                f"EIA public spreadsheet fetch failed ({url}, status: {status})."
+            ) from None
+    buf = io.BytesIO(resp.content)
+    raw = None
+    for engine in ("calamine", "xlrd"):
+        try:
+            raw = pd.read_excel(buf, sheet_name="Data 1", header=None,
+                                skiprows=3, engine=engine)
+            break
+        except (ImportError, ValueError):
+            buf.seek(0)
+            continue
+    if raw is None:
+        raise RuntimeError(
+            "Cannot parse EIA .xls: install python-calamine or xlrd.")
+    df = raw.iloc[:, :2].copy()
+    df.columns = ["period", "value"]
+    df["period"] = pd.to_datetime(df["period"], errors="coerce")
+    df["value"] = pd.to_numeric(df["value"], errors="coerce")
+    df = (df.dropna()
+          .drop_duplicates(subset=["period"], keep="last")
+          .sort_values("period"))
+    df = df[df["period"] >= pd.Timestamp(start)].reset_index(drop=True)
+    if df.empty:
+        raise RuntimeError(f"EIA public spreadsheet {url} had no rows.")
+    _SOURCE_LOG[code] = {
+        "path": "public_xls",
+        "url": url,
+        "last_period": str(df["period"].iloc[-1].date()),
+        "rows": len(df),
+    }
+    return df
+
+
+def _split_series_id(series_id: str) -> tuple[str, str]:
+    """'PET.WPULEUS3.W' -> ('WPULEUS3', 'w')."""
+    parts = series_id.split(".")
+    if len(parts) == 3:
+        return parts[1], parts[2].lower()
+    return series_id, "w"
 
 
 def _session() -> requests.Session:
@@ -166,7 +245,11 @@ def get_series(series_id: str, start: str = "2010-01-01") -> pd.DataFrame:
     """
     Fetch any EIA series by its v1-style ID (e.g. 'PET.WPULEUS3.W') via the
     v2 /seriesid/ passthrough. Returns columns: period, value (sorted asc).
+    Without an API key, falls back to the public history spreadsheet.
     """
+    if not has_api_key():
+        code, freq = _split_series_id(series_id)
+        return _public_xls(code, freq, start)
     rows = _paginate_eia(
         f"https://api.eia.gov/v2/seriesid/{series_id}",
         {"start": start},
@@ -195,7 +278,12 @@ def get_crude_inventories(start: str = "2010-01-01") -> pd.DataFrame:
     Series WCESTUS1 — thousand barrels.
 
     Returns columns: period, value, weekly_change.
+    Without an API key, falls back to the public history spreadsheet.
     """
+    if not has_api_key():
+        df = _public_xls(INVENTORY_SERIES, "w", start)
+        df["weekly_change"] = df["value"].diff()
+        return df
     rows = _paginate_eia(
         EIA_INVENTORY_URL,
         {
@@ -222,7 +310,11 @@ def get_wti_prices(start: str = "2010-01-01") -> pd.DataFrame:
     Series RWTC — dollars per barrel.
 
     Returns columns: date, close.
+    Without an API key, falls back to the public history spreadsheet.
     """
+    if not has_api_key():
+        df = _public_xls(WTI_SPOT_SERIES, "d", start)
+        return df.rename(columns={"period": "date", "value": "close"})
     rows = _paginate_eia(
         EIA_SPOT_PRICE_URL,
         {
@@ -237,6 +329,18 @@ def get_wti_prices(start: str = "2010-01-01") -> pd.DataFrame:
     return _to_frame(rows, "date", "close", "WTI price")
 
 
+def _write_source_log() -> None:
+    """Record which path (keyed API or public spreadsheet) produced the data."""
+    import json
+    from datetime import datetime, timezone
+    out = {
+        "written_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "api_key_configured": has_api_key(),   # boolean only, never the key
+        "series": _SOURCE_LOG or {"_note": "keyed EIA v2 API path used"},
+    }
+    (DATA_DIR / "eia_source.json").write_text(json.dumps(out, indent=2))
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -244,7 +348,8 @@ def get_wti_prices(start: str = "2010-01-01") -> pd.DataFrame:
 def main() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-    print("Pulling EIA weekly crude inventories (ex-SPR)...")
+    print("Pulling EIA weekly crude inventories (ex-SPR)"
+          + ("" if has_api_key() else " via public no-key spreadsheets") + "...")
     inv = get_crude_inventories()
     inv_path = DATA_DIR / "crude_inventories.csv"
     inv.to_csv(inv_path, index=False)
@@ -260,6 +365,7 @@ def main() -> None:
     print(f"  {len(wti)} daily closes → data/wti_prices.csv")
     print(f"  Latest: {wti['date'].iloc[-1].date()} | ${wti['close'].iloc[-1]:.2f}")
 
+    _write_source_log()
     print("\nDone. Next step: compute the 5-year-average inventory surprise signal.")
 
 
