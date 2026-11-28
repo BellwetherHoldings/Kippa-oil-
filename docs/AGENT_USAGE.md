@@ -1,7 +1,59 @@
-# Agent usage — the oil readout
+# Agent usage — the morning brief and the oil readout
 
-This page covers one command. It is the only thing an assistant needs to run.
-Every other command in this repo is for the owner to run.
+Kippa is **decision support for manual trading**. Nothing in this repo places,
+modifies or cancels orders, and nothing should be added that does (ETF ToS (ac)
+bans AI/bots/automation without written authorization; (x) bans third-party
+execution; Phidias bans automated trading).
+
+## Morning brief (one command)
+
+```bash
+python src/cli/brief.py                  # refresh, readout, trade plan, journal status
+python src/cli/brief.py --no-refresh     # from existing artifacts only
+python src/cli/brief.py --capture --diff-previous   # weekly run
+python src/cli/oil.py brief run          # same as the first line
+```
+
+Writes `data/brief.md` / `data/brief.json`, plus `data/readout.*` and
+`data/trade_plan.*` (all gitignored). Exit 0 = fresh with a trade idea;
+2 = stale or NO TRADE; 1 = error.
+
+The plan (`src/engines/strategy/trade_plan.py`) says **NO TRADE** with the
+reason when the readout is stale, the composite is inside the ±0.20 gate, ATR or
+price is missing, or every account sizes to 0. Otherwise it gives a direction
+IDEA: entry reference, a 2×ATR14 stop (never shrunk), contracts per account from
+`prop_sizing.stop_aware_contracts` using the journal's remaining drawdown room
+and today's DLL headroom, invalidation, a 5-session time stop, the next 7 days of
+sourced events with Kippa's blackout policy (`config/event_calendar.json`), and
+the prop activity requirements (`config/prop_requirements.json`). Every plan
+quotes the edge-test verdict (`research/2026-11-28_edge_test.md`: no
+demonstrated out-of-sample edge).
+
+`python src/cli/plan.py` rebuilds only the plan from `data/readout.json`.
+
+## Trade journal (local, manual trades only)
+
+```bash
+python src/cli/journal.py init ETF_DH_100K --phase evaluation --start-date 2026-11-30
+python src/cli/journal.py add ETF_DH_100K long 1 83.10 2026-11-30T09:45 --stop 75.10 --fees 3.88
+python src/cli/journal.py close 1 84.20 2026-12-01T13:05
+python src/cli/journal.py mark ETF_DH_100K 82.40      # mark open trades
+python src/cli/journal.py status                      # exit 3 on any RISK/BREACH flag
+python src/cli/journal.py list
+python src/cli/journal.py export trades.csv
+```
+
+Stored in `data/journal/journal.json` (gitignored). Times without an offset are
+America/Chicago; the trading day follows the CME session (18:00 ET starts the
+next day; Sunday evening = Monday). Status tracks realized/open P&L, the
+trailing (EOD) or static floor and its $100,100 lock, DLL headroom from the prior
+session's close, the ETF weekly-trade rule, ATDs, Phidias consistency, target or
+safety-net progress, and flags risk BEFORE a breach (open risk to stops vs DLL
+headroom / room to floor; open trades without a stop).
+
+## The oil readout
+
+The readout is the data layer the brief runs first.
 
 ## Command
 
@@ -83,3 +135,7 @@ The sections always appear in this order:
 - Never print the contents of `.env` or any key.
 - Geo registry entries written from 2026-11-28 must carry `source_refs`: url, published date, publisher and claim. Do not invent a severity or capacity. If something can't be sourced, leave it stale. See `research/2026-11-28_registry_refresh.md`.
 - Prop rules are dated external facts. Re-verify them on the firm pages before funding.
+- Prop facts in `config/prop_requirements.json` carry `status` verified/unverified; say which when quoting them.
+- Never suggest a scratch trade to satisfy an activity rule (ETF says those do not count); point to the trading-break form instead.
+- Event dates come only from the publisher's page (`config/event_calendar.json`) or the readout's live EIA reads. Unknown stays unknown.
+- Geo scoring uses the evidence rubric (`src/intelligence/geopolitical/severity_rubric.py`, PR #5) when the registry says `"scoring": "rubric_v1"`.
