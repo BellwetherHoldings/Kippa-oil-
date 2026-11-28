@@ -351,6 +351,13 @@ def _system_status(arg=None):
 
 
 
+def _readout_run(arg=None):
+    """Headless oil readout (src/cli/readout.py). Exit 2 when stale."""
+    from src.cli import readout
+    code = readout.main(arg.split() if arg else [])
+    raise SystemExit(code)
+
+
 def _prop_size(arg=None):
     """DEFAULT sizing: MCL on ETF DH / Phidias Premium / ETF DTF (config/prop_rules.json)."""
     from src.engines.strategy import prop_sizing
@@ -419,6 +426,7 @@ COMMANDS = {
     ("backtest", "sim"): _backtest_sim,
     ("backtest", "gates"): _backtest_gates,
     ("backtest", "intraday"): _backtest_intraday,
+    ("readout", "run"): _readout_run,
     ("prop", "size"): _prop_size,
     ("prop", "rules"): _prop_rules,
     ("lucid", "signal"): _lucid_signal,
