@@ -351,6 +351,23 @@ def _system_status(arg=None):
 
 
 
+def _prop_size(arg=None):
+    """DEFAULT sizing: MCL on ETF DH / Phidias Premium / ETF DTF (config/prop_rules.json)."""
+    from src.engines.strategy import prop_sizing
+    prop_sizing.main(arg.split() if arg else [])
+
+
+def _prop_rules(arg=None):
+    import json as _json
+    from src.engines.strategy.prop_sizing import load_rules
+    r = load_rules()
+    print(f"Prop rules (config/prop_rules.json, verified {r['last_verified']})")
+    for k, a in r["accounts"].items():
+        dll = f"${a['dll']:,.0f}" if a["dll"] else "none"
+        print(f"  {k}: {a['dd_type']} DD ${a['dd_buffer']:,.0f} · DLL {dll} · "
+              f"cap {a['cap_minis']} minis / {a['cap_micros']} micros")
+
+
 def _lucid_signal(arg=None):
     """One CL trade or none, sized to survive Lucid's account rules."""
     from src.engines.strategy import lucid
@@ -402,6 +419,8 @@ COMMANDS = {
     ("backtest", "sim"): _backtest_sim,
     ("backtest", "gates"): _backtest_gates,
     ("backtest", "intraday"): _backtest_intraday,
+    ("prop", "size"): _prop_size,
+    ("prop", "rules"): _prop_rules,
     ("lucid", "signal"): _lucid_signal,
     ("lucid", "rules"): _lucid_rules,
     ("geo", "status"): _geo_status,
@@ -453,6 +472,7 @@ JSON_ARTIFACTS = {
     ("backtest", "sim"): "sim_trades",
     ("backtest", "gates"): "gate_sweep",
     ("lucid", "signal"): "lucid_signal",
+    ("prop", "size"): "prop_sizing",
     ("backtest", "intraday"): "intraday_sim",
     ("forecast", "show"): "price_forecast",
     ("sim", "run"): "simulation_results",
