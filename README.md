@@ -10,6 +10,7 @@ The Oil Intelligence Platform transforms complex energy market information into 
 
 - **Architecture Knowledge Base**: [`docs/INDEX.md`](docs/INDEX.md) — categorized index of all 22 architecture documents
 - **Operating Reference**: [`CLAUDE.md`](CLAUDE.md) — directory map, invariants, and development guide
+- **Agent onboarding**: [`docs/AGENT_ONBOARDING.md`](docs/AGENT_ONBOARDING.md) (moved from the repo root; root files are allowlisted by `src/monitoring/repo_architecture.py`)
 - **CLI Pattern**: `oil <module> <command> [options]`
 - **API Pattern**: `/api/v1/<resource>`
 
