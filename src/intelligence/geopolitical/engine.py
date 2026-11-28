@@ -27,7 +27,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from src.engines.base import Engine, classify, load_artifact
-from src.intelligence.geopolitical import strait_status
+from src.intelligence.geopolitical import severity_rubric, strait_status
 
 EVENTS_PATH = Path(__file__).resolve().parent / "events.json"
 
@@ -151,7 +151,7 @@ def _inventory_surprise_z() -> float | None:
 
 class GeopoliticalIntelligenceEngine(Engine):
     name = "geopolitical_intelligence"
-    version = "1.0"
+    version = "1.1"
     output_name = "geopolitical_risk"
 
     def __init__(self, events_path: Path = EVENTS_PATH) -> None:
@@ -182,9 +182,70 @@ class GeopoliticalIntelligenceEngine(Engine):
         # at 100/100 while crude inventories built.
         surprise_z = _inventory_surprise_z()
         damping: dict[str, dict[str, Any]] = {}
+        # Registry-level switch. "rubric_v1": events are scored ONLY by the
+        # evidence-based rubric (severity_rubric.py); hand-set severity is
+        # ignored and events without a scoreable rubric contribute 0.
+        rubric_mode = registry.get("scoring") == "rubric_v1"
+        unscored: list[dict[str, Any]] = []
 
         for ev in events:
             if ev.get("status") not in SCORING_STATUSES:
+                continue
+            if rubric_mode:
+                warnings.extend(_check_instrument(ev, today))
+                rub = ev.get("rubric")
+                if rub is None:
+                    unscored.append({"id": ev["id"], "status": ev["status"],
+                                     "reason": ev.get("rubric_exempt") or
+                                               "no rubric inputs (legacy hand-set "
+                                               "severity is not used)",
+                                     "legacy_severity": ev.get("severity")})
+                    continue
+                try:
+                    r = severity_rubric.score_event(rub, today)
+                except severity_rubric.RubricError as exc:
+                    warnings.append(f"Event {ev['id']}: rubric invalid — {exc}; unscored.")
+                    unscored.append({"id": ev["id"], "status": ev["status"],
+                                     "reason": f"rubric invalid: {exc}",
+                                     "legacy_severity": ev.get("severity")})
+                    continue
+                if not r["scored"]:
+                    unscored.append({"id": ev["id"], "status": ev["status"],
+                                     "reason": r["reason"],
+                                     "legacy_severity": ev.get("severity")})
+                    continue
+                score = r["score"]
+                if ev["status"] == "monitoring":
+                    score *= MONITORING_DISCOUNT
+                if r["override"]:
+                    warnings.append(
+                        f"Event {ev['id']}: severity OVERRIDDEN to {r['severity']} "
+                        f"(computed {r['computed_severity']}) by {r['override']['by']} "
+                        f"on {r['override']['at']}: {r['override']['reason']}")
+                age = (today - date.fromisoformat(r["as_of"])).days
+                survival *= 1.0 - score
+                contributions.append({
+                    "id": ev["id"], "category": ev["category"],
+                    "status": ev["status"], "chokepoint": ev.get("chokepoint"),
+                    "event_score": round(score, 3),
+                    "claimed_score": round(score, 3), "realized_damping": 1.0,
+                    "severity": r["severity"],
+                    "computed_severity": r["computed_severity"],
+                    "oil_supply_impact": None,
+                    "confidence": r["confidence"],
+                    "last_update": ev["last_update"],
+                    "days_since_update": age,      # age of the MEASUREMENT
+                    "rubric_as_of": r["as_of"],
+                    "last_sourced": r["newest_input"],
+                    "severity_last_assessed": r["as_of"],
+                    "rubric": {k: r[k] for k in (
+                        "volume_kbd", "net_kbd", "level", "multipliers", "trend",
+                        "trend_change", "estimate_range_kbd", "penalties",
+                        "override", "steps")},
+                    "instrument": ev.get("instrument"),
+                    "summary": ev["description"][:200],
+                })
+                evidence.extend(ev["sources"])
                 continue
             if not ev.get("sources"):
                 warnings.append(f"Event {ev['id']} has no sources — skipped "
@@ -279,7 +340,14 @@ class GeopoliticalIntelligenceEngine(Engine):
             evidence.extend(ev["sources"])
 
         if not contributions:
-            raise ValueError("No scoreable (active/monitoring, sourced) events.")
+            raise ValueError("No scoreable (active/monitoring, sourced) events."
+                             + (f" Unscored: {[u['id'] for u in unscored]}"
+                                if unscored else ""))
+        if rubric_mode and unscored:
+            warnings.append(
+                f"{len(unscored)} active/monitoring event(s) UNSCORED by the rubric "
+                f"(contribute 0): " + "; ".join(f"{u['id']} ({u['reason']})"
+                                                 for u in unscored))
 
         risk_score = round(100 * (1.0 - survival), 1)
         contributions.sort(key=lambda c: c["event_score"], reverse=True)
@@ -295,7 +363,17 @@ class GeopoliticalIntelligenceEngine(Engine):
             # as_of is the EVIDENCE date: the newest last_update among the
             # scored events. It used to be the run date, which made a 98-day
             # old registry look fresh in every downstream as_of column.
-            "as_of": max(c["last_update"] for c in contributions),
+            "as_of": (max(c["rubric_as_of"] for c in contributions)
+                      if rubric_mode else
+                      max(c["last_update"] for c in contributions)),
+            "scoring": "rubric_v1" if rubric_mode else "legacy_severity",
+            # rubric mode: the age of the OLDEST measurement among scored
+            # events (conservative). Legacy: freshest event (historical rule).
+            "staleness_days": (max(c["days_since_update"] for c in contributions)
+                               if rubric_mode else
+                               min(c["days_since_update"] for c in contributions)),
+            "unscored_events": unscored,
+            "rubric_scale": severity_rubric.scale_note() if rubric_mode else None,
             "run_date": today.isoformat(),
             # newest DATED source (source_refs.published) across events and
             # chokepoint observations; None for entries that predate the

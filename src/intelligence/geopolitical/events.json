@@ -100,7 +100,142 @@
           "accessed": "2026-11-28"
         }
       ],
-      "update_log_1128_sourced_refresh": "Status re-confirmed ACTIVE from dated sources (Kpler 2026-11-27, Reuters 2026-11-27). Severity NOT re-assessed in this refresh."
+      "update_log_1128_sourced_refresh": "Status re-confirmed ACTIVE from dated sources (Kpler 2026-11-27, Reuters 2026-11-27). Severity NOT re-assessed in this refresh.",
+      "rubric": {
+        "version": 1,
+        "assessed": "2026-11-28",
+        "assessed_by": "rubric v1 (agent, from dated sources)",
+        "inputs": {
+          "crude_direction": {
+            "value": "supply_loss",
+            "basis": "Gulf crude and product exports physically not reaching market.",
+            "refs": [
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2027%20Nov%202026.pdf",
+                "published": "2026-11-27",
+                "publisher": "Kpler media briefing (flow data to 2026-11-25)",
+                "claim": "Total Hormuz clearance averaged 9,507 kbd over the 7 days to 25 November, 55% of the pre-war level of 17,149 kbd.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "volume_at_risk": {
+            "value_kbd": 7072,
+            "as_of": "2026-11-25",
+            "derivation": "pre-war 20,565 kbd (Hormuz clearance 17,149 + Fujairah/Oman terminals 3,416) minus current 13,493 kbd (Hormuz clearance + Gulf of Oman terminal loadings, 7-day avg)",
+            "caveat": "Kpler figures are confirmed floors; the latest 7 days have typically settled 1.5-2x higher, so this loss is likely OVERSTATED.",
+            "refs": [
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2027%20Nov%202026.pdf",
+                "published": "2026-11-27",
+                "publisher": "Kpler media briefing (flow data to 2026-11-25)",
+                "claim": "Adding Gulf of Oman terminal loadings lifts the 7-day average to 13,493 kbd, or 66% of pre-war. Fujairah and Oman terminals loaded 3,986 kbd, above their pre-war level of 3,416 kbd.",
+                "accessed": "2026-11-28"
+              },
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2027%20Nov%202026.pdf",
+                "published": "2026-11-27",
+                "publisher": "Kpler media briefing (flow data to 2026-11-25)",
+                "claim": "Total Hormuz clearance averaged 9,507 kbd over the 7 days to 25 November, 55% of the pre-war level of 17,149 kbd.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "volume_alternatives": [
+            {
+              "value_kbd": 2500,
+              "as_of": "2026-10-31",
+              "measure": "EIA: Middle East crude production shut-ins, October average (production, not export flow; whole region)",
+              "refs": [
+                {
+                  "url": "https://www.eia.gov/outlooks/steo/report/global_oil.php",
+                  "published": "2026-11-10",
+                  "publisher": "U.S. EIA, Short-Term Energy Outlook (Nov 2026)",
+                  "claim": "We assess that crude oil production shut-ins in the Middle East averaged 2.5 million barrels per day (b/d) in October, down from 10.9 million b/d at the peak in May.",
+                  "accessed": "2026-11-28"
+                }
+              ]
+            }
+          ],
+          "prior_volume": {
+            "value_kbd": 6578,
+            "as_of": "2026-11-18",
+            "derivation": "pre-war 20,564 kbd (17,148 + 3,416) minus 13,986 kbd (Hormuz clearance 9,376 + Fujairah/Oman terminals 4,610)",
+            "refs": [
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2020%20Nov%202026.pdf",
+                "published": "2026-11-20",
+                "publisher": "Kpler media briefing (flow data to 2026-11-18)",
+                "claim": "Total Hormuz clearance averaged 9,376 kbd over the 7 days to 18 November, about 55% of the pre-war level of 17,148 kbd. Terminal loadings at Fujairah and Oman averaged 4,610 kbd, above their pre-war level of 3,416 kbd.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "duration": {
+            "class": "open_ended",
+            "basis": "Controlling party states no reopening; conditions-based talks only; EIA assumes Middle East output outside Iran normalises only by end-2Q27 (>6 months).",
+            "refs": [
+              {
+                "url": "https://www.investing.com/news/commodities-news/us-disables-ship-trying-to-leave-iran-as-tehran-vows-to-confront-blockade-5053767",
+                "published": "2026-11-27",
+                "publisher": "Reuters (via Investing.com)",
+                "claim": "Adviser to Iran's supreme leader: 'Neither will the Strait of Hormuz be reopened, nor will we allow the blockade to remain in place.'",
+                "accessed": "2026-11-28"
+              },
+              {
+                "url": "https://www.timesofisrael.com/liveblog_entry/irans-fm-qatari-and-pakistani-mediators-still-transmitting-messages-between-iran-and-us/",
+                "published": "2026-11-26",
+                "publisher": "Reuters (via The Times of Israel)",
+                "claim": "Araghchi: 'certain requests that have to be met and then the Strait of Hormuz can be opened.'",
+                "accessed": "2026-11-28"
+              },
+              {
+                "url": "https://www.eia.gov/outlooks/steo/report/global_oil.php",
+                "published": "2026-11-10",
+                "publisher": "U.S. EIA, Short-Term Energy Outlook (Nov 2026)",
+                "claim": "We expect the majority of production in the Middle East, outside of Iran, to return to pre-conflict averages by the end of 2Q27.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "enforcement": {
+            "active": true,
+            "last_incident": "2026-11-27",
+            "basis": "US blockade enforcement and attacks on shipping.",
+            "refs": [
+              {
+                "url": "https://www.investing.com/news/commodities-news/us-disables-ship-trying-to-leave-iran-as-tehran-vows-to-confront-blockade-5053767",
+                "published": "2026-11-27",
+                "publisher": "Reuters (via Investing.com)",
+                "claim": "US Central Command said aircraft struck and disabled the M/V Pacific Archer in the Gulf of Oman after it left Bandar Abbas.",
+                "accessed": "2026-11-28"
+              },
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2027%20Nov%202026.pdf",
+                "published": "2026-11-27",
+                "publisher": "Kpler media briefing (flow data to 2026-11-25)",
+                "claim": "Kpler data record 45 attacks on ships since 1 October. Two VLCCs were struck on 10 and 11 November.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "offsets": {
+            "mode": "embedded",
+            "basis": "The volume measure already counts Gulf of Oman ship-to-ship exports and Fujairah/Oman bypass terminal loadings. SPR releases and non-Gulf spare capacity are NOT netted (not sourced).",
+            "refs": [
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2027%20Nov%202026.pdf",
+                "published": "2026-11-27",
+                "publisher": "Kpler media briefing (flow data to 2026-11-25)",
+                "claim": "Three cumulative measures of confirmed clearance move outward from the strait itself (1) to Gulf of Oman and Fujairah/Oman terminal loadings (2) and then Red Sea volumes (3).",
+                "accessed": "2026-11-28"
+              }
+            ]
+          }
+        },
+        "override": null,
+        "override_log": []
+      }
     },
     {
       "id": "us-israel-iran-conflict-2026",
@@ -205,7 +340,80 @@
           "accessed": "2026-11-28"
         }
       ],
-      "update_log_1128_sourced_refresh": "Status re-confirmed ACTIVE (Reuters 2026-11-27, Kpler 2026-11-27). Severity NOT re-assessed."
+      "update_log_1128_sourced_refresh": "Status re-confirmed ACTIVE (Reuters 2026-11-27, Kpler 2026-11-27). Severity NOT re-assessed.",
+      "rubric": {
+        "version": 1,
+        "assessed": "2026-11-28",
+        "assessed_by": "rubric v1 (agent, from dated sources)",
+        "scope_note": "Scores Iranian supply lost under the conflict/US blockade only. Kpler Hormuz measures exclude Iranian-origin cargo, so there is no double count with hormuz-closure-2026.",
+        "inputs": {
+          "crude_direction": {
+            "value": "supply_loss",
+            "basis": "Iranian crude output and exports cut under blockade.",
+            "refs": [
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2027%20Nov%202026.pdf",
+                "published": "2026-11-27",
+                "publisher": "Kpler media briefing (flow data to 2026-11-25)",
+                "claim": "Iranian crude output is about 2.1 mbd, roughly half the pre-war level. Kpler sees no confirmed blockade breakout.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "volume_at_risk": {
+            "value_kbd": 2100,
+            "as_of": "2026-11-27",
+            "approximate": true,
+            "derivation": "Kpler: output 'about 2.1 mbd, roughly half the pre-war level' -> loss approximately equal to current output, ~2,100 kbd",
+            "refs": [
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2027%20Nov%202026.pdf",
+                "published": "2026-11-27",
+                "publisher": "Kpler media briefing (flow data to 2026-11-25)",
+                "claim": "Iranian crude output is about 2.1 mbd, roughly half the pre-war level.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "prior_volume": {
+            "value_kbd": null,
+            "reason": "no earlier sourced Iranian output figure on the same definition"
+          },
+          "duration": {
+            "class": "open_ended",
+            "basis": "EIA expects Iranian exports constrained through the forecast period (to 4Q27).",
+            "refs": [
+              {
+                "url": "https://www.eia.gov/outlooks/steo/report/global_oil.php",
+                "published": "2026-11-10",
+                "publisher": "U.S. EIA, Short-Term Energy Outlook (Nov 2026)",
+                "claim": "We expect exports from Iran, however, to remain constrained through the forecast period.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "enforcement": {
+            "active": true,
+            "last_incident": "2026-11-27",
+            "basis": "US naval blockade enforcement.",
+            "refs": [
+              {
+                "url": "https://www.investing.com/news/commodities-news/us-disables-ship-trying-to-leave-iran-as-tehran-vows-to-confront-blockade-5053767",
+                "published": "2026-11-27",
+                "publisher": "Reuters (via Investing.com)",
+                "claim": "US Central Command said aircraft struck and disabled the M/V Pacific Archer ... the US reimposed its naval blockade of Iranian ports in July.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "offsets": {
+            "mode": "unknown",
+            "reason": "no sourced figure for offsetting supply"
+          }
+        },
+        "override": null,
+        "override_log": []
+      }
     },
     {
       "id": "us-iran-qatar-talks-2026",
@@ -315,7 +523,8 @@
           "accessed": "2026-11-28"
         }
       ],
-      "update_log_1128_sourced_refresh": "Mediation via Qatar and Pakistan continues; no direct talks (Reuters 2026-11-26, 2026-11-10). Status kept MONITORING. Severity NOT re-assessed. The Oman-channel instrument block is untouched: no source re-verified it."
+      "update_log_1128_sourced_refresh": "Mediation via Qatar and Pakistan continues; no direct talks (Reuters 2026-11-26, 2026-11-10). Status kept MONITORING. Severity NOT re-assessed. The Oman-channel instrument block is untouched: no source re-verified it.",
+      "rubric_exempt": "rubric-exempt: diplomatic catalyst (possible reopening), not a supply loss; tracked in the readout catalyst list, not scored."
     },
     {
       "id": "cpc-black-sea-drone-disruption-2026",
@@ -404,7 +613,88 @@
           "accessed": "2026-11-28"
         }
       ],
-      "update_log_1128_sourced_refresh": "Status re-confirmed ACTIVE (AGBI/UKMTO 2026-11-25, Kpler 2026-11-27). Severity NOT re-assessed. The Houthi strikes on Saudi energy sites (25-26 Nov) are recorded here as evidence only, not scored as a new event."
+      "update_log_1128_sourced_refresh": "Status re-confirmed ACTIVE (AGBI/UKMTO 2026-11-25, Kpler 2026-11-27). Severity NOT re-assessed. The Houthi strikes on Saudi energy sites (25-26 Nov) are recorded here as evidence only, not scored as a new event.",
+      "rubric": {
+        "version": 1,
+        "assessed": "2026-11-28",
+        "assessed_by": "rubric v1 (agent, from dated sources)",
+        "scope_note": "Volume = shortfall of Red Sea exports vs pre-war (Kpler). Most Saudi Red Sea barrels go north via Suez, so this is the oil-supply effect of the Red Sea theatre, not a Bab el-Mandeb transit count.",
+        "tail_exposure_info": "UNSCORED tail risk: Yanbu loaded ~2.7 mbd in November; a Petroline outage would flip Kpler's 2027 surplus into deficit; Ras Tanura (550 kbd) and Jazan (400 kbd) refineries attacked 25-26 Nov (media reports).",
+        "inputs": {
+          "crude_direction": {
+            "value": "supply_loss",
+            "basis": "Red Sea export shortfall removes barrels from market.",
+            "refs": [
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2027%20Nov%202026.pdf",
+                "published": "2026-11-27",
+                "publisher": "Kpler media briefing (flow data to 2026-11-25)",
+                "claim": "Red Sea exports averaged 2,574 kbd over the 7 days to 25 November, 92% of the pre-war level of 2,802 kbd.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "volume_at_risk": {
+            "value_kbd": 228,
+            "as_of": "2026-11-25",
+            "derivation": "pre-war 2,802 - current 2,574 kbd Red Sea exports (7-day avg)",
+            "refs": [
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2027%20Nov%202026.pdf",
+                "published": "2026-11-27",
+                "publisher": "Kpler media briefing (flow data to 2026-11-25)",
+                "claim": "Red Sea exports averaged 2,574 kbd over the 7 days to 25 November, 92% of the pre-war level of 2,802 kbd.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "prior_volume": {
+            "value_kbd": 0,
+            "as_of": "2026-11-18",
+            "derivation": "Red Sea exports 3,132 kbd were ABOVE the 2,802 pre-war level -> no shortfall",
+            "refs": [
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2020%20Nov%202026.pdf",
+                "published": "2026-11-20",
+                "publisher": "Kpler media briefing (flow data to 2026-11-18)",
+                "claim": "Red Sea exports averaged 3,132 kbd over the 7 days to 18 November, against a pre-war level of 2,802 kbd.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "duration": {
+            "class": "unknown",
+            "reason": "no dated statement on how long the Houthi blockade/attacks will last"
+          },
+          "enforcement": {
+            "active": true,
+            "last_incident": "2026-11-26",
+            "basis": "Attacks on Saudi energy sites 25-26 Nov (media reports via Kpler; Saudi Ministry of Energy confirmed Jazan casualties). No attack on commercial SHIPPING corroborated since 24 Aug (UKMTO via AGBI).",
+            "refs": [
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2027%20Nov%202026.pdf",
+                "published": "2026-11-27",
+                "publisher": "Kpler media briefing (flow data to 2026-11-25)",
+                "claim": "On 26 November, media reports said a projectile hit the Jazan refinery ... The Saudi Ministry of Energy said 1 worker was killed ... the Saudi coalition said the Houthis carried out the attack.",
+                "accessed": "2026-11-28"
+              },
+              {
+                "url": "https://www.agbi.com/shipping/2026/11/yemen-seeks-help-to-protect-red-sea-oil-shipping-route/",
+                "published": "2026-11-25",
+                "publisher": "AGBI (citing UKMTO)",
+                "claim": "No attacks on Red Sea commercial shipping corroborated since August 24; traffic via Bab al-Mandab almost a quarter below pre-blockade levels.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          },
+          "offsets": {
+            "mode": "unknown",
+            "reason": "no sourced offset figure"
+          }
+        },
+        "override": null,
+        "override_log": []
+      }
     },
     {
       "id": "russia-refinery-drone-campaign-2026",
@@ -447,7 +737,37 @@
           "accessed": "2026-11-28"
         }
       ],
-      "update_log_1128_sourced_refresh": "Status re-confirmed ACTIVE (Kpler 2026-11-20). Severity NOT re-assessed."
+      "update_log_1128_sourced_refresh": "Status re-confirmed ACTIVE (Kpler 2026-11-20). Severity NOT re-assessed.",
+      "rubric": {
+        "version": 1,
+        "assessed": "2026-11-28",
+        "assessed_by": "rubric v1 (agent, from dated sources)",
+        "product_impact_info": "Refinery crude processing fell from ~700k t/d (end-Oct) to ~400k t/d (~3 mb/d) by 18 Nov per Reuters' sources; diesel tightened 19 Nov (Kpler). This is a refined-products shock.",
+        "inputs": {
+          "crude_direction": {
+            "value": "ambiguous",
+            "basis": "Lower Russian refinery runs free crude for export (bearish crude) while port strikes restrict export capacity (bullish). No source quantifies a crude production or crude export cut, so this event is not scored for a WTI signal.",
+            "refs": [
+              {
+                "url": "https://kyivindependent.com/ukrainian-strikes-cut-russian-oil-refinery-processing-by-45-reuters-reports/",
+                "published": "2026-11-19",
+                "publisher": "The Kyiv Independent, reporting Reuters (2026-11-18)",
+                "claim": "Crude oil processing at Russian refineries fell from 700,000 metric tons per day at the end of October to around 400,000 metric tons per day.",
+                "accessed": "2026-11-28"
+              },
+              {
+                "url": "https://marketing.kpler.com/hubfs/Media%20Briefings%20pdfs/Kpler%20media%20briefing%2020%20Nov%202026.pdf",
+                "published": "2026-11-20",
+                "publisher": "Kpler media briefing (flow data to 2026-11-18)",
+                "claim": "On 19 November, diesel tightened on renewed Russian refinery strikes.",
+                "accessed": "2026-11-28"
+              }
+            ]
+          }
+        },
+        "override": null,
+        "override_log": []
+      }
     },
     {
       "id": "damietta-fsru-strike-2026",
@@ -476,7 +796,8 @@
         "https://pgjonline.com/news/2026/july/drone-strike-hits-fsru-at-egypts-damietta-lng-terminal",
         "https://www.rivieramm.com/news-content-hub/fsru-and-lng-carrier-reportedly-hit-in-strikes-in-egypt-89531"
       ],
-      "severity_last_assessed": "2026-08-16"
+      "severity_last_assessed": "2026-08-16",
+      "rubric_exempt": "no rubric inputs: LNG/gas infrastructure, no sourced crude volume at risk."
     },
     {
       "id": "iran-sanctions-waiver-expiry-2026",
@@ -514,7 +835,8 @@
         "verified_against": "https://www.nortonrosefulbright.com/en/knowledge/publications/917bea3e/iran-oil-relief-ends-abruptly-as-ofac-orders-immediate-wind-down",
         "note": "The gap between stated_expiry 2026-08-21 and actual_end 2026-07-07 is the error this field exists to prevent. I published the first date as a live countdown for five days."
       },
-      "severity_last_assessed": "2026-08-21"
+      "severity_last_assessed": "2026-08-21",
+      "rubric_exempt": "no rubric inputs: no dated source; Iranian supply loss is scored under us-israel-iran-conflict-2026."
     },
     {
       "id": "uae-iran-trade-severance-2026",
@@ -551,7 +873,8 @@
         "verified_against": "https://www.washingtonpost.com/business/2026/08/19/iran-united-arab-emirates-trade-august-19-2026/d3c57f1e-9bbc-11f1-9cc4-2dc9b46e2d5c_story.html",
         "note": "Declared 'until further notice' - open-ended, so there is no expiry date to anchor on and the only guard is re-verification."
       },
-      "severity_last_assessed": "2026-08-21"
+      "severity_last_assessed": "2026-08-21",
+      "rubric_exempt": "no rubric inputs: no dated source and no crude volume at risk."
     }
   ],
   "chokepoint_status": [
@@ -1030,6 +1353,8 @@
     "instrument": "Optional block for any event whose premise rests on a dated external artefact: a licence, waiver, MOU, ceasefire, deadline or agreement. Fields: kind, name, status (in_force|revoked|expired|superseded|unknown), issued, stated_expiry, actual_end, superseded_by, last_verified, verified_against. stated_expiry is what the issuing document PLANNED. actual_end is what was OBSERVED. last_verified is the date the status was last confirmed against a source. Never publish a countdown to stated_expiry without re-checking that the instrument survived to reach it - that mistake was made on 2026-08-21 and this block exists to make it detectable.",
     "source_refs": "List of {url, published (YYYY-MM-DD), publisher, claim, accessed}. Required for entries written from 2026-11-28. last_update may only move forward to the newest source_refs.published date. claim quotes or closely paraphrases the source.",
     "severity_last_assessed": "Date severity/oil_supply_impact were last set. Backfilled on 2026-11-28 from last_update for every event; a sourced status confirmation moves last_update but NOT this field.",
-    "capacity_basis": "On chokepoint observations: {metric, value, baseline, unit, publisher_percent}. The stored capacity percent must equal value/baseline (+-1 pt)."
-  }
+    "capacity_basis": "On chokepoint observations: {metric, value, baseline, unit, publisher_percent}. The stored capacity percent must equal value/baseline (+-1 pt).",
+    "rubric": "Since 2026-11-28 (scoring: rubric_v1) events are scored only by src/intelligence/geopolitical/severity_rubric.py from sourced inputs. Legacy fields severity/oil_supply_impact/confidence are kept as history and are NOT used. Overrides: rubric.override {severity, by, at, reason} plus an append-only rubric.override_log entry."
+  },
+  "scoring": "rubric_v1"
 }

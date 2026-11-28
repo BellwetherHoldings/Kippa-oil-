@@ -217,6 +217,42 @@ def sourced_evidence(today: date) -> dict[str, Any]:
             "events": events, "chokepoints": chokepoints}
 
 
+def rubric_view(today: date) -> dict[str, Any]:
+    """Severity rubric results straight from the registry (old vs new)."""
+    from src.intelligence.geopolitical import severity_rubric as sr
+    from src.intelligence.geopolitical import strait_status as ss
+    reg = ss.load_registry()
+    if reg.get("scoring") != "rubric_v1":
+        return {"mode": "legacy_severity", "events": []}
+    rows = []
+    for ev in reg.get("events", []):
+        if ev.get("status") not in ("active", "monitoring"):
+            continue
+        row = {"id": ev["id"], "status": ev["status"],
+               "legacy_severity": ev.get("severity"),
+               "legacy_impact": ev.get("oil_supply_impact"),
+               "legacy_assessed": ev.get("severity_last_assessed")}
+        rub = ev.get("rubric")
+        if rub is None:
+            row.update(scored=False, reason=ev.get("rubric_exempt") or "no rubric inputs")
+        else:
+            try:
+                r = sr.score_event(rub, today)
+            except sr.RubricError as exc:
+                r = {"scored": False, "reason": f"rubric invalid: {exc}", "steps": []}
+            row.update({k: r.get(k) for k in (
+                "scored", "reason", "severity", "computed_severity", "confidence",
+                "score", "as_of", "override", "steps", "penalties",
+                "estimate_range_kbd")})
+            if ev["status"] == "monitoring" and r.get("score") is not None:
+                row["score"] = round(r["score"] * 0.5, 4)
+            for k in ("scope_note", "tail_exposure_info", "product_impact_info"):
+                if rub.get(k):
+                    row[k] = rub[k]
+        rows.append(row)
+    return {"mode": "rubric_v1", "scale": sr.scale_note(), "events": rows}
+
+
 DIFF_FIELDS = ("signal", "as_of", "confidence", "effective_weight")
 
 
@@ -410,6 +446,7 @@ def build(do_refresh: bool = True, capture: bool = False,
         "header": STALE_HEADER if st["stale"] else FRESH_HEADER,
         "staleness": st,
         "sourced_evidence": sourced_evidence(today),
+        "severity_rubric": rubric_view(today),
         "diff": diff_previous(prev, comp, (ctx.get("cl_front") or {}).get("close"))
                 if diff else None,
         "refresh": steps,
@@ -458,6 +495,31 @@ def to_markdown(r: dict[str, Any]) -> str:
             L.append(f"| {e['id']} | {e['status']} | {e['last_sourced'] or 'none'} | "
                      f"{e['sourced_days_old'] if e['sourced_days_old'] is not None else '—'} | "
                      f"{e['severity_last_assessed'] or '—'} |")
+    rv = r.get("severity_rubric") or {}
+    if rv.get("mode") == "rubric_v1":
+        L += ["", "### Geo severity rubric v1 (evidence-based; legacy hand-set severity not used)",
+              "", f"Scale: {rv['scale']}", "",
+              "| Event | Old sev × impact | New severity | Confidence | Score | Measured |",
+              "|---|---|---|---|---|---|"]
+        for e in rv["events"]:
+            old = f"{e['legacy_severity']} × {e['legacy_impact']}"
+            if e.get("scored"):
+                sev = f"{e['severity']}" + (f" (OVERRIDE; computed {e['computed_severity']})"
+                                           if e.get("override") else "")
+                L.append(f"| {e['id']} | {old} | {sev} | {e['confidence']} | "
+                         f"{e['score']} | {e['as_of']} |")
+            else:
+                L.append(f"| {e['id']} | {old} | UNSCORED | — | 0 | — |")
+        L.append("")
+        for e in rv["events"]:
+            if e.get("scored"):
+                L.append(f"- **{e['id']}**: " + " → ".join(
+                    x for x in e["steps"] if x.startswith(("severity", "confidence", "volume", "trend"))))
+            else:
+                L.append(f"- **{e['id']}** unscored: {e['reason']}")
+            for k in ("tail_exposure_info", "product_impact_info"):
+                if e.get(k):
+                    L.append(f"  - {e[k]}")
     failed = [s for s in r["refresh"] if s.get("ok") is False]
     L += ["", "Refresh: " + ", ".join(
         f"{s['step']} {'ok' if s.get('ok') else ('FAILED' if s.get('ok') is False else 'skipped')}"
