@@ -2,6 +2,11 @@
 .env
 .env.*
 *.env
+# Exception: the key TEMPLATE (names only, never values). It is tracked so
+# that a new machine or agent knows which keys to supply. `oil security
+# audit` scans every tracked file, so a real key pasted in here gets
+# flagged. Do not add any other exception to the rules above.
+!.env.example
 secrets/
 credentials/
 *.key
