@@ -31,8 +31,19 @@ READOUT = {
 }
 
 
+ON = {"use_kippa_direction_for_entries": True}
+
+
+def test_default_policy_keeps_kippa_direction_context_only():
+    p = tp.build_plan(copy.deepcopy(READOUT), None, cal=CAL,
+                      policy={"use_kippa_direction_for_entries": False})
+    assert p["decision"] == "NO TRADE"
+    assert any("CONTEXT ONLY by owner policy" in r for r in p["reasons"])
+    assert tp.load_policy()["use_kippa_direction_for_entries"] is False   # shipped default
+
+
 def test_fresh_long_gives_idea_with_atr_stop_and_sizes():
-    p = tp.build_plan(copy.deepcopy(READOUT), None, cal=CAL)
+    p = tp.build_plan(copy.deepcopy(READOUT), None, cal=CAL, policy=ON)
     assert p["decision"].startswith("TRADE IDEA")
     assert p["idea"]["stop_at_reference"] == 76.0           # 80 - 2*2.0
     dh = next(r for r in p["sizing"] if r["account"] == "ETF_DH_100K")
@@ -63,7 +74,7 @@ def test_journal_headroom_shrinks_size_never_the_stop():
     js = {"ETF_DH_100K": {"room_to_floor": 3000.0, "dll_headroom_today": 300.0,
                           "as_of_session": "2026-11-30", "flags": [],
                           "weekly_trade": {"done_this_week": True}}}
-    p = tp.build_plan(copy.deepcopy(READOUT), js, cal=CAL)
+    p = tp.build_plan(copy.deepcopy(READOUT), js, cal=CAL, policy=ON)
     dh = next(r for r in p["sizing"] if r["account"] == "ETF_DH_100K")
     assert dh["contracts"] == 0                    # $404 stop > 0.9*$300
     assert "NOT shrunk" in dh["note"]
@@ -73,7 +84,7 @@ def test_journal_headroom_shrinks_size_never_the_stop():
 def test_all_zero_contracts_turns_into_no_trade():
     r = copy.deepcopy(READOUT)
     r["sizing"]["market_stats"]["atr14"] = 40.0    # $8,000 stop
-    p = tp.build_plan(r, None, cal=CAL)
+    p = tp.build_plan(r, None, cal=CAL, policy=ON)
     assert p["decision"] == "NO TRADE"
     assert any("0 contracts" in x for x in p["reasons"])
 
@@ -91,7 +102,7 @@ def test_event_calendar_windows_and_unknowns():
 
 
 def test_markdown_renders():
-    md = tp.to_markdown(tp.build_plan(copy.deepcopy(READOUT), None, cal=CAL))
+    md = tp.to_markdown(tp.build_plan(copy.deepcopy(READOUT), None, cal=CAL, policy=ON))
     assert "## Checklist" in md and "Manual only" in md
 
 
@@ -104,6 +115,7 @@ def test_brief_one_command(monkeypatch, tmp_path):
     monkeypatch.setattr(pcli, "journal_status", lambda *a, **k: None)
     monkeypatch.setattr(brief, "DATA", tmp_path)
     monkeypatch.setattr(tp.event_calendar, "load", lambda *a, **k: CAL)
+    monkeypatch.setattr(tp, "load_policy", lambda *a, **k: ON)
     out = tmp_path / "brief.md"
     code = brief.main(["--no-refresh", "--out-md", str(out)])
     assert code == 0

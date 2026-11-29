@@ -10,7 +10,8 @@
       "minutes_before": 30,
       "minutes_after": 30,
       "time_et": "12:00",
-      "time_status": "verified: EIA STEO release schedule says normally 12:00-12:15 pm ET (https://www.eia.gov/outlooks/steo/release_schedule.php, 2026-11-29)"
+      "time_status": "verified (EIA STEO release schedule, 2026-11-29: normally 12:00-12:15 pm ET)",
+      "source": "https://www.eia.gov/outlooks/steo/release_schedule.php"
     },
     "OPEC+": {
       "whole_day": true,
@@ -27,7 +28,7 @@
       "minutes_after": 0,
       "time_et": "15:30",
       "note": "informational only; refreshes the readout's positioning input",
-      "time_status": "verified: 'released at 3:30 p.m. Eastern time' (https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm, 2026-11-29)"
+      "time_status": "verified (CFTC release schedule page, 2026-11-29)"
     }
   },
   "events": [

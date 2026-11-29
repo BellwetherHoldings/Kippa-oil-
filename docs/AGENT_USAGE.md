@@ -31,6 +31,14 @@ demonstrated out-of-sample edge).
 
 `python src/cli/plan.py` rebuilds only the plan from `data/readout.json`.
 
+Owner policy lives in `config/plan_policy.json`. With the shipped default
+`use_kippa_direction_for_entries: false`, a fresh non-neutral composite is shown
+as context and the plan still says NO TRADE (systematic). Only Jakob changes it.
+
+Research commands (no trading output): `python src/cli/oil.py backtest edge`
+(Kippa gate edge test) and `python src/cli/oil.py backtest candidates`
+(candidate sweep; results in `research/2026-11-29_candidate_sweep.*`).
+
 ## Trade journal (local, manual trades only)
 
 ```bash

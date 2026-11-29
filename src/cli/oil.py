@@ -177,6 +177,12 @@ def _backtest_edge(arg=None):
     edge_test.main(arg.split() if arg else [])
 
 
+def _backtest_candidates(arg=None):
+    """Candidate strategy sweep (walk-forward, costs, Bonferroni, ETF DH sim)."""
+    from src.engines.backtesting import candidate_sweep
+    raise SystemExit(candidate_sweep.main(arg.split() if arg else []))
+
+
 def _backtest_gates(arg=None):
     """Sweep the entry gate against the replay panel, not the live log."""
     from src.engines.backtesting import gate_sweep
@@ -451,6 +457,7 @@ COMMANDS = {
     ("signal", "logstats"): _signal_logstats,
     ("backtest", "replay"): _backtest_replay,
     ("backtest", "edge"): _backtest_edge,
+    ("backtest", "candidates"): _backtest_candidates,
     ("backtest", "sim"): _backtest_sim,
     ("backtest", "gates"): _backtest_gates,
     ("backtest", "intraday"): _backtest_intraday,

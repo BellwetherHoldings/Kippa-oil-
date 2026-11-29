@@ -1,0 +1,678 @@
+{
+  "generated": "2026-11-29T02:40:29-05:00",
+  "prices": {
+    "first": "2010-01-04",
+    "last": "2026-11-27",
+    "bars": 4252
+  },
+  "inputs": {
+    "cot": {
+      "rows": 1942,
+      "last_report": "2026-11-17",
+      "source": "https://publicreporting.cftc.gov/resource/6dca-aqww.json (legacy futures-only, NYMEX WTI 067651)"
+    },
+    "curve": {
+      "rows": 3588,
+      "last": "2024-04-05",
+      "source": "https://www.eia.gov/dnav/pet/hist_xls/RCLC1d.xls and RCLC2d.xls"
+    },
+    "inventory": "data/inventory_surprise.csv (EIA WCESTUS1 vs prior-5y same-week mean)"
+  },
+  "costs": {
+    "round_turn_base": 3.88,
+    "round_turn_stress": 5.88,
+    "commission": "https://phidiaspropfirm.com/rules (Commissions per Asset, CME Group (Rithmic): MCL $0.94 / side; Tradovate/NinjaTrader micro: $0.90 / side; saved 2026-11-27)",
+    "slippage": "ASSUMPTION: 1 tick ($1) per side base, 2 ticks stress \u2014 not sourced"
+  },
+  "multiple_testing": {
+    "families": 9,
+    "configurations_in_sample": 31,
+    "bonferroni_alpha": 0.00556,
+    "rule": "edge only if OOS stress-cost mean > 0 AND two-sided p < alpha"
+  },
+  "families": {
+    "inventory_follow": {
+      "desc": "short a build / long a draw when |surprise z| >= g",
+      "grid": [
+        0.5,
+        1.0,
+        1.5
+      ],
+      "param_by_year": {
+        "2013": 1.0,
+        "2014": 1.0,
+        "2015": 1.0,
+        "2016": 1.5,
+        "2017": 1.5,
+        "2018": 1.5,
+        "2019": 1.5,
+        "2020": 1.5,
+        "2021": 1.5,
+        "2022": 1.5,
+        "2023": 1.5,
+        "2024": 1.5,
+        "2025": 1.0,
+        "2026": 1.0
+      },
+      "base": {
+        "n": 142,
+        "hit_rate": 0.43,
+        "expectancy_usd": -58.78,
+        "median_usd": -69.82,
+        "total_usd": -8347.0,
+        "max_dd_usd": 12566.0,
+        "t_stat": -1.77,
+        "stops": 21
+      },
+      "stress": {
+        "n": 142,
+        "hit_rate": 0.43,
+        "expectancy_usd": -61.33,
+        "median_usd": -72.82,
+        "total_usd": -8709.0,
+        "max_dd_usd": 12816.0,
+        "t_stat": -1.85,
+        "stops": 21
+      },
+      "window": "2013-01 .. 2026-11-05",
+      "p_two_sided": 0.0767,
+      "edge": "False",
+      "prop_dh": {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 725,
+        "p_pass": 0.0,
+        "p_fail_dll": 0.074,
+        "p_fail_trailing": 0.0,
+        "p_timeout": 0.926,
+        "median_sessions_to_pass": null,
+        "zero_size_signals_skipped": 683
+      }
+    },
+    "inventory_fade": {
+      "desc": "the opposite of inventory_follow",
+      "grid": [
+        0.5,
+        1.0,
+        1.5
+      ],
+      "param_by_year": {
+        "2013": 0.5,
+        "2014": 0.5,
+        "2015": 0.5,
+        "2016": 0.5,
+        "2017": 0.5,
+        "2018": 0.5,
+        "2019": 0.5,
+        "2020": 0.5,
+        "2021": 0.5,
+        "2022": 0.5,
+        "2023": 0.5,
+        "2024": 0.5,
+        "2025": 1.5,
+        "2026": 1.5
+      },
+      "base": {
+        "n": 358,
+        "hit_rate": 0.506,
+        "expectancy_usd": -1.27,
+        "median_usd": 5.12,
+        "total_usd": -454.0,
+        "max_dd_usd": 5684.0,
+        "t_stat": -0.07,
+        "stops": 58
+      },
+      "stress": {
+        "n": 358,
+        "hit_rate": 0.503,
+        "expectancy_usd": -3.75,
+        "median_usd": 3.12,
+        "total_usd": -1344.0,
+        "max_dd_usd": 5858.0,
+        "t_stat": -0.2,
+        "stops": 58
+      },
+      "window": "2013-01 .. 2026-10-08",
+      "p_two_sided": 0.9442,
+      "edge": "False",
+      "prop_dh": {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 725,
+        "p_pass": 0.044,
+        "p_fail_dll": 0.0,
+        "p_fail_trailing": 0.298,
+        "p_timeout": 0.658,
+        "median_sessions_to_pass": 186,
+        "zero_size_signals_skipped": 1299
+      }
+    },
+    "post_eia_reversion": {
+      "desc": "fade the 2-session move through the WPSR when |move| >= g ATR",
+      "grid": [
+        0.5,
+        1.0,
+        1.5
+      ],
+      "param_by_year": {
+        "2013": 0.5,
+        "2014": 0.5,
+        "2015": 0.5,
+        "2016": 0.5,
+        "2017": 1.5,
+        "2018": 1.5,
+        "2019": 0.5,
+        "2020": 1.0,
+        "2021": 1.0,
+        "2022": 1.0,
+        "2023": 1.0,
+        "2024": 1.0,
+        "2025": 1.0,
+        "2026": 1.0
+      },
+      "base": {
+        "n": 232,
+        "hit_rate": 0.526,
+        "expectancy_usd": -2.96,
+        "median_usd": 14.18,
+        "total_usd": -687.0,
+        "max_dd_usd": 5433.0,
+        "t_stat": -0.15,
+        "stops": 31
+      },
+      "stress": {
+        "n": 232,
+        "hit_rate": 0.526,
+        "expectancy_usd": -5.39,
+        "median_usd": 11.18,
+        "total_usd": -1251.0,
+        "max_dd_usd": 5835.0,
+        "t_stat": -0.28,
+        "stops": 31
+      },
+      "window": "2013-01 .. 2026-11-05",
+      "p_two_sided": 0.8808,
+      "edge": "False",
+      "prop_dh": {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 725,
+        "p_pass": 0.0,
+        "p_fail_dll": 0.0,
+        "p_fail_trailing": 0.105,
+        "p_timeout": 0.895,
+        "median_sessions_to_pass": null,
+        "zero_size_signals_skipped": 686
+      }
+    },
+    "post_eia_continuation": {
+      "desc": "follow the 2-session move through the WPSR",
+      "grid": [
+        0.5,
+        1.0,
+        1.5
+      ],
+      "param_by_year": {
+        "2013": 0.5,
+        "2014": 0.5,
+        "2015": 1.0,
+        "2016": 0.5,
+        "2017": 0.5,
+        "2018": 0.5,
+        "2019": 0.5,
+        "2020": 0.5,
+        "2021": 0.5,
+        "2022": 0.5,
+        "2023": 0.5,
+        "2024": 0.5,
+        "2025": 0.5,
+        "2026": 0.5
+      },
+      "base": {
+        "n": 372,
+        "hit_rate": 0.484,
+        "expectancy_usd": -3.38,
+        "median_usd": -12.38,
+        "total_usd": -1256.0,
+        "max_dd_usd": 8915.0,
+        "t_stat": -0.19,
+        "stops": 59
+      },
+      "stress": {
+        "n": 372,
+        "hit_rate": 0.484,
+        "expectancy_usd": -5.82,
+        "median_usd": -14.38,
+        "total_usd": -2164.0,
+        "max_dd_usd": 9131.0,
+        "t_stat": -0.33,
+        "stops": 59
+      },
+      "window": "2013-01 .. 2026-11-19",
+      "p_two_sided": 0.8493,
+      "edge": "False",
+      "prop_dh": {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 725,
+        "p_pass": 0.076,
+        "p_fail_dll": 0.03,
+        "p_fail_trailing": 0.291,
+        "p_timeout": 0.603,
+        "median_sessions_to_pass": 181,
+        "zero_size_signals_skipped": 1162
+      }
+    },
+    "cot_contrarian": {
+      "desc": "fade extreme noncommercial net length (z over prior 156 reports)",
+      "grid": [
+        1.0,
+        1.5,
+        2.0
+      ],
+      "param_by_year": {
+        "2013": 1.5,
+        "2014": 1.0,
+        "2015": 1.0,
+        "2016": 1.0,
+        "2017": 1.0,
+        "2018": 1.0,
+        "2019": 1.0,
+        "2020": 1.0,
+        "2021": 1.0,
+        "2022": 1.0,
+        "2023": 1.0,
+        "2024": 1.0,
+        "2025": 1.0,
+        "2026": 1.0
+      },
+      "base": {
+        "n": 272,
+        "hit_rate": 0.529,
+        "expectancy_usd": 4.6,
+        "median_usd": 11.12,
+        "total_usd": 1251.0,
+        "max_dd_usd": 3247.0,
+        "t_stat": 0.24,
+        "stops": 38
+      },
+      "stress": {
+        "n": 272,
+        "hit_rate": 0.522,
+        "expectancy_usd": 2.08,
+        "median_usd": 8.68,
+        "total_usd": 565.0,
+        "max_dd_usd": 3273.0,
+        "t_stat": 0.11,
+        "stops": 38
+      },
+      "window": "2013-01 .. 2026-11-19",
+      "p_two_sided": 0.8103,
+      "edge": false,
+      "prop_dh": {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 725,
+        "p_pass": 0.018,
+        "p_fail_dll": 0.0,
+        "p_fail_trailing": 0.065,
+        "p_timeout": 0.917,
+        "median_sessions_to_pass": 230,
+        "zero_size_signals_skipped": 1265
+      }
+    },
+    "cot_follow": {
+      "desc": "follow extreme noncommercial positioning",
+      "grid": [
+        1.0,
+        1.5,
+        2.0
+      ],
+      "param_by_year": {
+        "2013": 1.5,
+        "2014": 1.0,
+        "2015": 1.5,
+        "2016": 1.5,
+        "2017": 2.0,
+        "2018": 2.0,
+        "2019": 2.0,
+        "2020": 2.0,
+        "2021": 2.0,
+        "2022": 2.0,
+        "2023": 2.0,
+        "2024": 2.0,
+        "2025": 2.0,
+        "2026": 2.0
+      },
+      "base": {
+        "n": 109,
+        "hit_rate": 0.477,
+        "expectancy_usd": -13.63,
+        "median_usd": -46.88,
+        "total_usd": -1485.0,
+        "max_dd_usd": 2538.0,
+        "t_stat": -0.55,
+        "stops": 19
+      },
+      "stress": {
+        "n": 109,
+        "hit_rate": 0.477,
+        "expectancy_usd": -16.2,
+        "median_usd": -48.88,
+        "total_usd": -1765.0,
+        "max_dd_usd": 2670.0,
+        "t_stat": -0.65,
+        "stops": 19
+      },
+      "window": "2013-01 .. 2026-01-15",
+      "p_two_sided": 0.5823,
+      "edge": "False",
+      "prop_dh": {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 725,
+        "p_pass": 0.0,
+        "p_fail_dll": 0.0,
+        "p_fail_trailing": 0.061,
+        "p_timeout": 0.939,
+        "median_sessions_to_pass": null,
+        "zero_size_signals_skipped": 53
+      }
+    },
+    "curve_carry": {
+      "desc": "long backwardation / short contango when |C1-C2|/C1 > g %",
+      "grid": [
+        0.0,
+        0.5,
+        1.0
+      ],
+      "param_by_year": {
+        "2013": 0.0,
+        "2014": 0.0,
+        "2015": 0.0,
+        "2016": 0.0,
+        "2017": 0.0,
+        "2018": 0.0,
+        "2019": 0.0,
+        "2020": 0.0,
+        "2021": 0.0,
+        "2022": 0.0,
+        "2023": 0.0,
+        "2024": 0.0,
+        "2025": 0.0,
+        "2026": 0.0
+      },
+      "base": {
+        "n": 503,
+        "hit_rate": 0.495,
+        "expectancy_usd": -16.19,
+        "median_usd": -3.88,
+        "total_usd": -8143.0,
+        "max_dd_usd": 10149.0,
+        "t_stat": -1.2,
+        "stops": 74
+      },
+      "stress": {
+        "n": 503,
+        "hit_rate": 0.493,
+        "expectancy_usd": -18.67,
+        "median_usd": -5.88,
+        "total_usd": -9393.0,
+        "max_dd_usd": 11313.0,
+        "t_stat": -1.38,
+        "stops": 74
+      },
+      "window": "2013-01 .. 2024-03-28",
+      "p_two_sided": 0.2301,
+      "edge": "False",
+      "prop_dh": {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 587,
+        "p_pass": 0.032,
+        "p_fail_dll": 0.002,
+        "p_fail_trailing": 0.325,
+        "p_timeout": 0.641,
+        "median_sessions_to_pass": 179,
+        "zero_size_signals_skipped": 1660
+      }
+    },
+    "trend_tsmom": {
+      "desc": "sign of the N-session change (N chosen walk-forward)",
+      "grid": [
+        10,
+        20,
+        50,
+        100
+      ],
+      "param_by_year": {
+        "2013": 50,
+        "2014": 10,
+        "2015": 10,
+        "2016": 10,
+        "2017": 50,
+        "2018": 50,
+        "2019": 10,
+        "2020": 10,
+        "2021": 10,
+        "2022": 20,
+        "2023": 20,
+        "2024": 20,
+        "2025": 20,
+        "2026": 20
+      },
+      "base": {
+        "n": 625,
+        "hit_rate": 0.494,
+        "expectancy_usd": -0.36,
+        "median_usd": -3.88,
+        "total_usd": -223.0,
+        "max_dd_usd": 7206.0,
+        "t_stat": -0.03,
+        "stops": 96
+      },
+      "stress": {
+        "n": 625,
+        "hit_rate": 0.493,
+        "expectancy_usd": -2.84,
+        "median_usd": -5.88,
+        "total_usd": -1773.0,
+        "max_dd_usd": 8430.0,
+        "t_stat": -0.2,
+        "stops": 96
+      },
+      "window": "2013-01 .. 2026-11-19",
+      "p_two_sided": 0.9761,
+      "edge": "False",
+      "prop_dh": {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 725,
+        "p_pass": 0.099,
+        "p_fail_dll": 0.074,
+        "p_fail_trailing": 0.145,
+        "p_timeout": 0.681,
+        "median_sessions_to_pass": 176,
+        "zero_size_signals_skipped": 2048
+      }
+    },
+    "trend_x_inventory": {
+      "desc": "inventory_follow only when it agrees with the 20-session trend",
+      "grid": [
+        0.5,
+        1.0,
+        1.5
+      ],
+      "param_by_year": {
+        "2013": 0.5,
+        "2014": 1.0,
+        "2015": 1.0,
+        "2016": 1.0,
+        "2017": 1.0,
+        "2018": 1.0,
+        "2019": 1.5,
+        "2020": 1.5,
+        "2021": 1.5,
+        "2022": 1.5,
+        "2023": 1.5,
+        "2024": 1.5,
+        "2025": 1.0,
+        "2026": 1.0
+      },
+      "base": {
+        "n": 107,
+        "hit_rate": 0.486,
+        "expectancy_usd": -9.58,
+        "median_usd": -4.88,
+        "total_usd": -1025.0,
+        "max_dd_usd": 4559.0,
+        "t_stat": -0.3,
+        "stops": 14
+      },
+      "stress": {
+        "n": 107,
+        "hit_rate": 0.486,
+        "expectancy_usd": -12.14,
+        "median_usd": -6.88,
+        "total_usd": -1299.0,
+        "max_dd_usd": 4629.0,
+        "t_stat": -0.38,
+        "stops": 14
+      },
+      "window": "2013-01 .. 2026-08-20",
+      "p_two_sided": 0.7642,
+      "edge": "False",
+      "prop_dh": {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 725,
+        "p_pass": 0.0,
+        "p_fail_dll": 0.0,
+        "p_fail_trailing": 0.0,
+        "p_timeout": 1.0,
+        "median_sessions_to_pass": null,
+        "zero_size_signals_skipped": 529
+      }
+    }
+  },
+  "baselines": {
+    "always_long": {
+      "base": {
+        "n": 626,
+        "hit_rate": 0.494,
+        "expectancy_usd": -15.24,
+        "median_usd": -9.88,
+        "total_usd": -9537.0,
+        "max_dd_usd": 10641.0,
+        "t_stat": -1.09,
+        "stops": 108
+      },
+      "stress": {
+        "n": 626,
+        "hit_rate": 0.49,
+        "expectancy_usd": -17.71,
+        "median_usd": -11.88,
+        "total_usd": -11083.0,
+        "max_dd_usd": 12104.0,
+        "t_stat": -1.27,
+        "stops": 108
+      },
+      "window": "2013-01 .. 2026-11-19",
+      "p_two_sided": 0.2757,
+      "prop_dh": {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 725,
+        "p_pass": 0.017,
+        "p_fail_dll": 0.073,
+        "p_fail_trailing": 0.393,
+        "p_timeout": 0.517,
+        "median_sessions_to_pass": 173,
+        "zero_size_signals_skipped": 1868
+      }
+    },
+    "always_short": {
+      "base": {
+        "n": 625,
+        "hit_rate": 0.482,
+        "expectancy_usd": -2.14,
+        "median_usd": -21.88,
+        "total_usd": -1341.0,
+        "max_dd_usd": 11247.0,
+        "t_stat": -0.15,
+        "stops": 84
+      },
+      "stress": {
+        "n": 625,
+        "hit_rate": 0.482,
+        "expectancy_usd": -4.65,
+        "median_usd": -23.88,
+        "total_usd": -2905.0,
+        "max_dd_usd": 12385.0,
+        "t_stat": -0.33,
+        "stops": 84
+      },
+      "window": "2013-01 .. 2026-11-19",
+      "p_two_sided": 0.8808,
+      "prop_dh": {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 725,
+        "p_pass": 0.084,
+        "p_fail_dll": 0.074,
+        "p_fail_trailing": 0.468,
+        "p_timeout": 0.374,
+        "median_sessions_to_pass": 155,
+        "zero_size_signals_skipped": 1491
+      }
+    },
+    "kippa_reduced": {
+      "base": {
+        "n": 322,
+        "hit_rate": 0.466,
+        "expectancy_usd": -15.72,
+        "median_usd": -22.88,
+        "total_usd": -5061.0,
+        "max_dd_usd": 10161.0,
+        "t_stat": -0.79,
+        "stops": 52
+      },
+      "stress": {
+        "n": 322,
+        "hit_rate": 0.466,
+        "expectancy_usd": -18.2,
+        "median_usd": -24.88,
+        "total_usd": -5861.0,
+        "max_dd_usd": 10817.0,
+        "t_stat": -0.92,
+        "stops": 52
+      },
+      "window": "2013-01 .. 2026-11-19",
+      "p_two_sided": 0.4295,
+      "prop_dh": {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 725,
+        "p_pass": 0.021,
+        "p_fail_dll": 0.036,
+        "p_fail_trailing": 0.212,
+        "p_timeout": 0.731,
+        "median_sessions_to_pass": 157,
+        "zero_size_signals_skipped": 1159
+      }
+    }
+  },
+  "verdict": "NO CANDIDATE SURVIVES: 0 of 9 families have a positive stress-cost OOS mean with p < 0.0056 (Bonferroni over 9 families; 31 in-sample configurations tried)."
+}

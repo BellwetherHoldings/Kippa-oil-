@@ -1,0 +1,534 @@
+{
+  "generated": "2026-11-29T02:44:42-05:00",
+  "prices": {
+    "first": "2010-01-04",
+    "last": "2026-11-27",
+    "bars": 4252,
+    "rolls_replaced": 203,
+    "source": "Yahoo chart API CL=F daily (delayed, third-party); roll days replaced by EIA RWTC spot change"
+  },
+  "panel_weeks": 803,
+  "costs": {
+    "round_turn_base": 3.88,
+    "round_turn_stress": 5.88,
+    "commission": "https://phidiaspropfirm.com/rules (Commissions per Asset, CME Group (Rithmic): MCL $0.94 / side; Tradovate/NinjaTrader micro: $0.90 / side; saved 2026-11-27)",
+    "slippage": "ASSUMPTION: 1 tick ($1) per side base, 2 ticks stress \u2014 not sourced"
+  },
+  "rules": {
+    "entry": "close of first session >= EIA week-end + 6d",
+    "hold_sessions": 5,
+    "stop_atr": 2.0,
+    "gate": 0.2
+  },
+  "strategies": {
+    "kippa_reduced": {
+      "base": {
+        "n": 364,
+        "hit_rate": 0.47,
+        "expectancy_usd": -9.9,
+        "median_usd": -22.88,
+        "total_usd": -3603.0,
+        "max_dd_usd": 10161.0,
+        "t_stat": -0.53,
+        "stops": 56
+      },
+      "stress": {
+        "n": 364,
+        "hit_rate": 0.47,
+        "expectancy_usd": -12.4,
+        "median_usd": -24.88,
+        "total_usd": -4513.0,
+        "max_dd_usd": 10817.0,
+        "t_stat": -0.67,
+        "stops": 56
+      },
+      "eras_base": {
+        "2010-2014": {
+          "n": 90,
+          "hit_rate": 0.533,
+          "expectancy_usd": 39.21,
+          "median_usd": 29.12,
+          "total_usd": 3529.0,
+          "max_dd_usd": 2083.0,
+          "t_stat": 1.23,
+          "stops": 10
+        },
+        "2015-2019": {
+          "n": 126,
+          "hit_rate": 0.444,
+          "expectancy_usd": -20.27,
+          "median_usd": -27.88,
+          "total_usd": -2554.0,
+          "max_dd_usd": 3927.0,
+          "t_stat": -0.94,
+          "stops": 24
+        },
+        "2020-2022": {
+          "n": 67,
+          "hit_rate": 0.448,
+          "expectancy_usd": -38.15,
+          "median_usd": -25.76,
+          "total_usd": -2556.0,
+          "max_dd_usd": 5592.0,
+          "t_stat": -0.82,
+          "stops": 6
+        },
+        "2023-2026": {
+          "n": 81,
+          "hit_rate": 0.457,
+          "expectancy_usd": -24.97,
+          "median_usd": -34.88,
+          "total_usd": -2022.0,
+          "max_dd_usd": 5968.0,
+          "t_stat": -0.45,
+          "stops": 16
+        }
+      }
+    },
+    "inventory_only": {
+      "base": {
+        "n": 409,
+        "hit_rate": 0.46,
+        "expectancy_usd": -21.23,
+        "median_usd": -27.88,
+        "total_usd": -8681.0,
+        "max_dd_usd": 15208.0,
+        "t_stat": -1.2,
+        "stops": 65
+      },
+      "stress": {
+        "n": 409,
+        "hit_rate": 0.46,
+        "expectancy_usd": -23.7,
+        "median_usd": -29.88,
+        "total_usd": -9693.0,
+        "max_dd_usd": 15958.0,
+        "t_stat": -1.34,
+        "stops": 65
+      },
+      "eras_base": {
+        "2010-2014": {
+          "n": 98,
+          "hit_rate": 0.531,
+          "expectancy_usd": 42.68,
+          "median_usd": 33.12,
+          "total_usd": 4183.0,
+          "max_dd_usd": 1172.0,
+          "t_stat": 1.4,
+          "stops": 11
+        },
+        "2015-2019": {
+          "n": 138,
+          "hit_rate": 0.428,
+          "expectancy_usd": -22.01,
+          "median_usd": -37.32,
+          "total_usd": -3037.0,
+          "max_dd_usd": 5283.0,
+          "t_stat": -1.04,
+          "stops": 24
+        },
+        "2020-2022": {
+          "n": 72,
+          "hit_rate": 0.444,
+          "expectancy_usd": -46.66,
+          "median_usd": -62.26,
+          "total_usd": -3359.0,
+          "max_dd_usd": 5325.0,
+          "t_stat": -1.12,
+          "stops": 9
+        },
+        "2023-2026": {
+          "n": 101,
+          "hit_rate": 0.446,
+          "expectancy_usd": -64.04,
+          "median_usd": -48.88,
+          "total_usd": -6468.0,
+          "max_dd_usd": 10395.0,
+          "t_stat": -1.28,
+          "stops": 21
+        }
+      }
+    },
+    "always_long": {
+      "base": {
+        "n": 693,
+        "hit_rate": 0.488,
+        "expectancy_usd": -16.85,
+        "median_usd": -13.88,
+        "total_usd": -11674.0,
+        "max_dd_usd": 11702.0,
+        "t_stat": -1.27,
+        "stops": 120
+      },
+      "stress": {
+        "n": 693,
+        "hit_rate": 0.485,
+        "expectancy_usd": -19.32,
+        "median_usd": -15.88,
+        "total_usd": -13388.0,
+        "max_dd_usd": 13402.0,
+        "t_stat": -1.46,
+        "stops": 120
+      },
+      "eras_base": {
+        "2010-2014": {
+          "n": 159,
+          "hit_rate": 0.428,
+          "expectancy_usd": -40.73,
+          "median_usd": -52.88,
+          "total_usd": -6477.0,
+          "max_dd_usd": 6497.0,
+          "t_stat": -1.71,
+          "stops": 32
+        },
+        "2015-2019": {
+          "n": 223,
+          "hit_rate": 0.493,
+          "expectancy_usd": -1.27,
+          "median_usd": -4.88,
+          "total_usd": -283.0,
+          "max_dd_usd": 3394.0,
+          "t_stat": -0.08,
+          "stops": 35
+        },
+        "2020-2022": {
+          "n": 137,
+          "hit_rate": 0.526,
+          "expectancy_usd": -19.86,
+          "median_usd": 22.24,
+          "total_usd": -2720.0,
+          "max_dd_usd": 5802.0,
+          "t_stat": -0.61,
+          "stops": 22
+        },
+        "2023-2026": {
+          "n": 174,
+          "hit_rate": 0.506,
+          "expectancy_usd": -12.61,
+          "median_usd": 3.68,
+          "total_usd": -2193.0,
+          "max_dd_usd": 6228.0,
+          "t_stat": -0.36,
+          "stops": 31
+        }
+      }
+    },
+    "trend_20d": {
+      "base": {
+        "n": 693,
+        "hit_rate": 0.511,
+        "expectancy_usd": 4.43,
+        "median_usd": 9.12,
+        "total_usd": 3067.0,
+        "max_dd_usd": 5758.0,
+        "t_stat": 0.33,
+        "stops": 102
+      },
+      "stress": {
+        "n": 693,
+        "hit_rate": 0.509,
+        "expectancy_usd": 1.94,
+        "median_usd": 7.12,
+        "total_usd": 1345.0,
+        "max_dd_usd": 6100.0,
+        "t_stat": 0.15,
+        "stops": 102
+      },
+      "eras_base": {
+        "2010-2014": {
+          "n": 161,
+          "hit_rate": 0.503,
+          "expectancy_usd": -5.15,
+          "median_usd": 7.12,
+          "total_usd": -829.0,
+          "max_dd_usd": 5758.0,
+          "t_stat": -0.22,
+          "stops": 26
+        },
+        "2015-2019": {
+          "n": 224,
+          "hit_rate": 0.527,
+          "expectancy_usd": -0.7,
+          "median_usd": 21.68,
+          "total_usd": -156.0,
+          "max_dd_usd": 3315.0,
+          "t_stat": -0.04,
+          "stops": 35
+        },
+        "2020-2022": {
+          "n": 134,
+          "hit_rate": 0.507,
+          "expectancy_usd": 22.2,
+          "median_usd": 14.18,
+          "total_usd": 2975.0,
+          "max_dd_usd": 3546.0,
+          "t_stat": 0.67,
+          "stops": 12
+        },
+        "2023-2026": {
+          "n": 174,
+          "hit_rate": 0.5,
+          "expectancy_usd": 6.2,
+          "median_usd": 2.12,
+          "total_usd": 1078.0,
+          "max_dd_usd": 3980.0,
+          "t_stat": 0.17,
+          "stops": 29
+        }
+      }
+    }
+  },
+  "walk_forward": {
+    "gate_by_year": {
+      "2013": 0.1,
+      "2014": 0.3,
+      "2015": 0.3,
+      "2016": 0.3,
+      "2017": 0.3,
+      "2018": 0.3,
+      "2019": 0.3,
+      "2020": 0.3,
+      "2021": 0.4,
+      "2022": 0.3,
+      "2023": 0.3,
+      "2024": 0.3,
+      "2025": 0.3,
+      "2026": 0.3
+    },
+    "oos": {
+      "n": 205,
+      "hit_rate": 0.483,
+      "expectancy_usd": -17.62,
+      "median_usd": -12.88,
+      "total_usd": -3612.0,
+      "max_dd_usd": 9253.0,
+      "t_stat": -0.72,
+      "stops": 32
+    }
+  },
+  "prop": {
+    "kippa_reduced": [
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 803,
+        "p_pass": 0.019,
+        "p_fail_dll": 0.032,
+        "p_fail_trailing": 0.192,
+        "p_timeout": 0.757,
+        "median_sessions_to_pass": 157,
+        "zero_size_signals_skipped": 1159
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.33,
+        "stop_aware": true,
+        "starts": 803,
+        "p_pass": 0.101,
+        "p_fail_dll": 0.121,
+        "p_fail_trailing": 0.367,
+        "p_timeout": 0.411,
+        "median_sessions_to_pass": 186,
+        "zero_size_signals_skipped": 126
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.5,
+        "stop_aware": true,
+        "starts": 803,
+        "p_pass": 0.199,
+        "p_fail_dll": 0.083,
+        "p_fail_trailing": 0.446,
+        "p_timeout": 0.271,
+        "median_sessions_to_pass": 160,
+        "zero_size_signals_skipped": 66
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": false,
+        "starts": 803,
+        "p_pass": 0.122,
+        "p_fail_dll": 0.717,
+        "p_fail_trailing": 0.117,
+        "p_timeout": 0.044,
+        "median_sessions_to_pass": 49,
+        "zero_size_signals_skipped": 0
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.33,
+        "stop_aware": false,
+        "starts": 803,
+        "p_pass": 0.093,
+        "p_fail_dll": 0.806,
+        "p_fail_trailing": 0.082,
+        "p_timeout": 0.019,
+        "median_sessions_to_pass": 40,
+        "zero_size_signals_skipped": 0
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.5,
+        "stop_aware": false,
+        "starts": 803,
+        "p_pass": 0.101,
+        "p_fail_dll": 0.804,
+        "p_fail_trailing": 0.076,
+        "p_timeout": 0.019,
+        "median_sessions_to_pass": 39,
+        "zero_size_signals_skipped": 0
+      }
+    ],
+    "always_long": [
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 803,
+        "p_pass": 0.015,
+        "p_fail_dll": 0.066,
+        "p_fail_trailing": 0.416,
+        "p_timeout": 0.503,
+        "median_sessions_to_pass": 173,
+        "zero_size_signals_skipped": 1868
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.33,
+        "stop_aware": true,
+        "starts": 803,
+        "p_pass": 0.101,
+        "p_fail_dll": 0.113,
+        "p_fail_trailing": 0.597,
+        "p_timeout": 0.189,
+        "median_sessions_to_pass": 161,
+        "zero_size_signals_skipped": 195
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.5,
+        "stop_aware": true,
+        "starts": 803,
+        "p_pass": 0.164,
+        "p_fail_dll": 0.144,
+        "p_fail_trailing": 0.584,
+        "p_timeout": 0.107,
+        "median_sessions_to_pass": 119,
+        "zero_size_signals_skipped": 98
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": false,
+        "starts": 803,
+        "p_pass": 0.117,
+        "p_fail_dll": 0.763,
+        "p_fail_trailing": 0.086,
+        "p_timeout": 0.034,
+        "median_sessions_to_pass": 49,
+        "zero_size_signals_skipped": 0
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.33,
+        "stop_aware": false,
+        "starts": 803,
+        "p_pass": 0.064,
+        "p_fail_dll": 0.838,
+        "p_fail_trailing": 0.093,
+        "p_timeout": 0.005,
+        "median_sessions_to_pass": 24,
+        "zero_size_signals_skipped": 0
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.5,
+        "stop_aware": false,
+        "starts": 803,
+        "p_pass": 0.054,
+        "p_fail_dll": 0.867,
+        "p_fail_trailing": 0.075,
+        "p_timeout": 0.005,
+        "median_sessions_to_pass": 20,
+        "zero_size_signals_skipped": 0
+      }
+    ],
+    "trend_20d": [
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": true,
+        "starts": 803,
+        "p_pass": 0.12,
+        "p_fail_dll": 0.066,
+        "p_fail_trailing": 0.294,
+        "p_timeout": 0.521,
+        "median_sessions_to_pass": 145,
+        "zero_size_signals_skipped": 1948
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.33,
+        "stop_aware": true,
+        "starts": 803,
+        "p_pass": 0.178,
+        "p_fail_dll": 0.096,
+        "p_fail_trailing": 0.583,
+        "p_timeout": 0.143,
+        "median_sessions_to_pass": 110,
+        "zero_size_signals_skipped": 205
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.5,
+        "stop_aware": true,
+        "starts": 803,
+        "p_pass": 0.202,
+        "p_fail_dll": 0.121,
+        "p_fail_trailing": 0.592,
+        "p_timeout": 0.086,
+        "median_sessions_to_pass": 94,
+        "zero_size_signals_skipped": 96
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.25,
+        "stop_aware": false,
+        "starts": 803,
+        "p_pass": 0.105,
+        "p_fail_dll": 0.715,
+        "p_fail_trailing": 0.139,
+        "p_timeout": 0.041,
+        "median_sessions_to_pass": 23,
+        "zero_size_signals_skipped": 0
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.33,
+        "stop_aware": false,
+        "starts": 803,
+        "p_pass": 0.091,
+        "p_fail_dll": 0.782,
+        "p_fail_trailing": 0.122,
+        "p_timeout": 0.005,
+        "median_sessions_to_pass": 20,
+        "zero_size_signals_skipped": 0
+      },
+      {
+        "account": "ETF_DH_100K",
+        "fraction": 0.5,
+        "stop_aware": false,
+        "starts": 803,
+        "p_pass": 0.088,
+        "p_fail_dll": 0.821,
+        "p_fail_trailing": 0.086,
+        "p_timeout": 0.005,
+        "median_sessions_to_pass": 19,
+        "zero_size_signals_skipped": 0
+      }
+    ]
+  },
+  "verdict": "NO EDGE: the reduced Kippa gate loses money per trade after costs; baselines: always-long $-16.85, trend-20d $+4.43; walk-forward OOS $-17.62 over 205 trades"
+}
