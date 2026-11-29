@@ -37,9 +37,16 @@ from src.engines.strategy.prop_sizing import stop_aware_contracts
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 RULES_PATH = _REPO_ROOT / "config" / "prop_rules.json"
+POLICY_PATH = _REPO_ROOT / "config" / "plan_policy.json"
 REQS_PATH = _REPO_ROOT / "config" / "prop_requirements.json"
 EDGE_NOTE = "research/2026-11-28_edge_test.md"
 EDGE_JSON = _REPO_ROOT / "research" / "2026-11-28_edge_test.json"
+# newest first: the first two readable files supply the verdict quoted in every plan
+EDGE_SOURCES = (
+    (_REPO_ROOT / "research" / "2026-11-29_candidate_sweep.json", "research/2026-11-29_candidate_sweep.md"),
+    (_REPO_ROOT / "research" / "2026-11-29_edge_test_rerun.json", EDGE_NOTE),
+    (EDGE_JSON, EDGE_NOTE),
+)
 ATR_MULT = 2.0
 HOLD_SESSIONS = 5
 COST_RT_USD = 3.88      # assumption, see EDGE_NOTE (2 x $0.94 Phidias MCL + 1 tick/side slippage)
@@ -47,14 +54,26 @@ DEFAULT_FRACTION = 0.25
 ACCOUNTS = ("ETF_DH_100K", "PHIDIAS_PREMIUM_100K", "ETF_DTF_100K")
 
 
-def edge_verdict() -> str:
+def load_policy(path: Path | None = None) -> dict[str, Any]:
     try:
-        j = json.loads(EDGE_JSON.read_text())
-        v = j.get("verdict")
-        if v:
-            return f"{v} (see {EDGE_NOTE})"
+        return json.loads((path or POLICY_PATH).read_text())
     except (OSError, ValueError):
-        pass
+        return {"use_kippa_direction_for_entries": False}
+
+
+def edge_verdict() -> str:
+    parts = []
+    for path, note in EDGE_SOURCES:
+        try:
+            v = json.loads(path.read_text()).get("verdict")
+        except (OSError, ValueError):
+            continue
+        if v:
+            parts.append(f"{v} (see {note})")
+        if len(parts) == 2:
+            break
+    if parts:
+        return " | ".join(parts)
     return (f"No demonstrated out-of-sample edge for the Kippa direction gate "
             f"(see {EDGE_NOTE}). Treat any idea as discretionary.")
 
@@ -108,7 +127,8 @@ def size_accounts(readout: dict[str, Any], journal: dict[str, dict] | None, frac
 
 def build_plan(readout: dict[str, Any], journal: dict[str, dict] | None = None,
                today: date | None = None, fraction: float = DEFAULT_FRACTION,
-               cal: dict[str, Any] | None = None) -> dict[str, Any]:
+               cal: dict[str, Any] | None = None,
+               policy: dict[str, Any] | None = None) -> dict[str, Any]:
     today = today or date.fromisoformat(readout["generated_local"][:10])
     reqs = json.loads(REQS_PATH.read_text())["accounts"]
     comp = readout.get("composite") or {}
@@ -127,6 +147,11 @@ def build_plan(readout: dict[str, Any], journal: dict[str, dict] | None = None,
     if raw not in ("long", "short"):
         reasons.append(f"composite {comp.get('composite')} is inside the ±{comp.get('gate_threshold', 0.2)} "
                        f"gate ({comp.get('label', 'neutral')}) — no direction")
+    policy = policy if policy is not None else load_policy()
+    if raw in ("long", "short") and not policy.get("use_kippa_direction_for_entries", False):
+        reasons.append(f"Kippa direction ({raw}) is CONTEXT ONLY by owner policy "
+                       "(config/plan_policy.json use_kippa_direction_for_entries=false) — "
+                       "no systematic entry; any discretionary trade is Jakob's own call")
     if not atr:
         reasons.append("ATR14 unavailable from prop_sizing — cannot place a stop")
     if not wti.get("close"):

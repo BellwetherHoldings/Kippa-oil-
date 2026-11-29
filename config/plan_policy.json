@@ -1,0 +1,7 @@
+{
+  "_schema": "Owner policy for the manual trade plan. Defaults set 2026-11-29 overnight as ASSUMED, pending Jakob's decision (research/2026-11-29_overnight_plan.md). Changing a value is Jakob's call.",
+  "use_kippa_direction_for_entries": false,
+  "use_kippa_direction_note": "No demonstrated out-of-sample edge (research/2026-11-28_edge_test.md, research/2026-11-29_candidate_sweep.md). While false, a fresh non-neutral composite is shown as context and the plan still says NO TRADE (systematic).",
+  "risk_fraction": 0.25,
+  "risk_fraction_note": "Fraction of the drawdown buffer one stop-out may cost (stop-aware sizing). Assumed default."
+}

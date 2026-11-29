@@ -336,7 +336,8 @@ def prop_sim(px: pd.DataFrame, panel: pd.DataFrame, dirs: list[int], cost_rt: fl
              fraction: float = 0.33, account_key: str = "ETF_DH_100K",
              stop_aware: bool = True,
              horizon: int = 252, target: float = 5000.0, min_days: int = 5,
-             start_stride: int = 1) -> dict[str, Any]:
+             start_stride: int = 1, start_year: int = 2011,
+             end_date: str | None = None) -> dict[str, Any]:
     rules = prop_sizing.load_rules()
     acct = rules["accounts"][account_key]
     spec = rules["instruments"]["MCL"]
@@ -345,7 +346,9 @@ def prop_sim(px: pd.DataFrame, panel: pd.DataFrame, dirs: list[int], cost_rt: fl
     sigs = [(int(r["entry_idx"]), d, r["atr"]) for (_, r), d in zip(panel.iterrows(), dirs)]
     outcomes = {"pass": 0, "fail_dll": 0, "fail_trailing": 0, "timeout": 0}
     days_to_pass, zero_size = [], 0
-    starts = [k for k in range(len(sigs)) if px["date"].iat[sigs[k][0]].year >= 2011][::start_stride]
+    starts = [k for k in range(len(sigs)) if px["date"].iat[sigs[k][0]].year >= start_year
+              and (end_date is None or str(px["date"].iat[sigs[k][0]].date()) <= end_date)
+              ][::start_stride]
     for k0 in starts:
         start_i = sigs[k0][0]
         bal, max_eod = 100_000.0, 100_000.0
