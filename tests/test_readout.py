@@ -91,3 +91,17 @@ def test_gate_thresholds():
     assert ro.gate({"composite_score": -0.25, "label": "bearish"}, False)["gate"] == "short"
     assert ro.gate({"composite_score": 0.19, "label": "neutral"}, False)["gate"] == "flat"
     assert ro.gate(None, False)["gate"] == "UNAVAILABLE"
+
+
+def test_severity_date_is_rubric_measurement_in_rubric_mode():
+    """Defect 8: rubric mode must not show the legacy hand-set date."""
+    from datetime import date as _d
+
+    from src.cli import readout as ro
+    se = ro.sourced_evidence(_d(2026, 11, 28))
+    ev = {e["id"]: e for e in se["events"]}
+    h = ev["hormuz-closure-2026"]
+    assert h["severity_basis"] == "rubric measurement"
+    assert h["severity_last_assessed"] == "2026-11-25"
+    assert h["legacy_severity_assessed"] == "2026-08-19"
+    assert ev["damietta-fsru-strike-2026"]["severity_last_assessed"] is None

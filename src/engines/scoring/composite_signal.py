@@ -171,6 +171,15 @@ def _previous_component_set() -> set[str] | None:
     return None
 
 
+def hormuz_level_in_geo(geo_data: dict) -> bool:
+    """True when the geo engine (rubric mode) already scores a measured
+    Strait of Hormuz volume loss — chokepoint_capacity then keeps only its
+    trend tilt so the same barrels are not counted twice (defect 7)."""
+    return geo_data.get("scoring") == "rubric_v1" and any(
+        c.get("chokepoint") == "strait_of_hormuz"
+        for c in geo_data.get("contributions", []))
+
+
 class CompositeSignalEngine(Engine):
     name = "composite_signal"
     version = "1.0"
@@ -298,7 +307,11 @@ class CompositeSignalEngine(Engine):
             tilt = {"more_open": -CAPACITY_TREND_TILT,
                     "more_restrictive": CAPACITY_TREND_TILT,
                     "no_change": 0.0}[cap_obs["change_from_previous"]]
-            cap_signal = _clip(disruption + tilt)
+            # Defect 7 (2026-11-28 audit): when the geo rubric already scores
+            # a measured Hormuz volume loss, the LEVEL of disruption is the
+            # same barrels counted twice. Keep only the trend tilt here.
+            overlap = geo.ok and hormuz_level_in_geo(geo.data)
+            cap_signal = _clip(tilt if overlap else disruption + tilt)
             components.append({
                 "component": "chokepoint_capacity",
                 "signal": round(cap_signal, 3),
@@ -307,7 +320,9 @@ class CompositeSignalEngine(Engine):
                 "confidence": round(
                     _freshness_confidence("chokepoint_capacity", cap_stale)
                     * float(cap_obs.get("confidence", 1.0)), 2),
-                "detail": f"{cap_pct:.0f}% capacity "
+                "level_counted_in": "geopolitical_risk (rubric)" if overlap else None,
+                "detail": ("trend tilt only — level counted in geopolitical_risk rubric; "
+                           if overlap else "") + f"{cap_pct:.0f}% capacity "
                           f"({cap_obs['strait_status']}, "
                           f"{cap_obs['change_from_previous']}), shipping "
                           f"{cap_obs['commercial_shipping']}",

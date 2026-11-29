@@ -192,14 +192,18 @@ class GeopoliticalIntelligenceEngine(Engine):
             if ev.get("status") not in SCORING_STATUSES:
                 continue
             if rubric_mode:
-                warnings.extend(_check_instrument(ev, today))
+                # Defect 6: instrument staleness only WARNS for events that
+                # actually move the score. For unscored events (contribute 0)
+                # the notes ride along on the unscored entry instead.
+                inst_notes = _check_instrument(ev, today)
                 rub = ev.get("rubric")
                 if rub is None:
                     unscored.append({"id": ev["id"], "status": ev["status"],
                                      "reason": ev.get("rubric_exempt") or
                                                "no rubric inputs (legacy hand-set "
                                                "severity is not used)",
-                                     "legacy_severity": ev.get("severity")})
+                                     "legacy_severity": ev.get("severity"),
+                                     "instrument_notes": inst_notes})
                     continue
                 try:
                     r = severity_rubric.score_event(rub, today)
@@ -207,13 +211,16 @@ class GeopoliticalIntelligenceEngine(Engine):
                     warnings.append(f"Event {ev['id']}: rubric invalid — {exc}; unscored.")
                     unscored.append({"id": ev["id"], "status": ev["status"],
                                      "reason": f"rubric invalid: {exc}",
-                                     "legacy_severity": ev.get("severity")})
+                                     "legacy_severity": ev.get("severity"),
+                                     "instrument_notes": inst_notes})
                     continue
                 if not r["scored"]:
                     unscored.append({"id": ev["id"], "status": ev["status"],
                                      "reason": r["reason"],
-                                     "legacy_severity": ev.get("severity")})
+                                     "legacy_severity": ev.get("severity"),
+                                     "instrument_notes": inst_notes})
                     continue
+                warnings.extend(inst_notes)
                 score = r["score"]
                 if ev["status"] == "monitoring":
                     score *= MONITORING_DISCOUNT

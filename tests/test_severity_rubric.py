@@ -175,3 +175,27 @@ def test_engine_rubric_mode(tmp_path):
     assert [u["id"] for u in data["unscored_events"]] == ["legacy"]
     assert data["staleness_days"] == 5          # oldest measurement
     assert any("UNSCORED" in w for w in res.warnings)
+
+
+def test_instrument_warnings_only_for_scored_events(tmp_path):
+    """Defect 6: an unscored event's stale instrument is a note, not a warning."""
+    today = date.today()
+    d = lambda n: (today - timedelta(days=n)).isoformat()
+    rub = _rub(vol=5450, as_of=d(2), last_incident=d(1))
+    for b in rub["inputs"].values():
+        for r in b.get("refs", []):
+            r["published"] = d(2)
+    stale_inst = {"name": "Old licence", "status": "in_force", "last_verified": d(90)}
+    scored = _ev("scored", rub)
+    scored["instrument"] = dict(stale_inst, name="Scored licence")
+    unscored = _ev("unscored")
+    unscored["instrument"] = stale_inst
+    reg = {"scoring": "rubric_v1", "chokepoint_status": [], "events": [scored, unscored]}
+    p = tmp_path / "events.json"
+    p.write_text(json.dumps(reg))
+    res = GeopoliticalIntelligenceEngine(events_path=p).run()
+    assert res.ok, res.error
+    assert any("Scored licence" in w for w in res.warnings)
+    assert not any("Old licence" in w for w in res.warnings)
+    u = res.data["unscored_events"][0]
+    assert any("Old licence" in n for n in u["instrument_notes"])
