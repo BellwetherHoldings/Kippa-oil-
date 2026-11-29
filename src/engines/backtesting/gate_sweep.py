@@ -146,6 +146,12 @@ class GateSweepEngine(Engine):
         k = len(self.gates)
         bonferroni = 0.05 / k
         verdict, chosen = self._verdict(results, bonferroni, k)
+        wf = walk_forward_gate(rows, self.gates, _directional, _metrics)
+        warnings.append(
+            "IN-SAMPLE GATE CHOICE: the per-gate table and recommended_gate pick "
+            "the gate after seeing every week (2026-11-28 audit, defect 2). Only "
+            "the walk_forward_gate block chooses the gate from strictly prior "
+            "weeks; quote that one as out-of-sample.")
 
         warnings.append(
             f"{k} gates tested — that is {k} chances at a 5% false positive. "
@@ -166,6 +172,8 @@ class GateSweepEngine(Engine):
             "min_trades_to_judge": MIN_TRADES_TO_JUDGE,
             "results": results,
             "recommended_gate": chosen,
+            "recommended_gate_is_in_sample": True,
+            "walk_forward_gate": wf,
             "verdict": verdict,
             "seed": SEED,
             "bootstrap_resamples": BOOTSTRAP_N,
@@ -241,6 +249,44 @@ class GateSweepEngine(Engine):
         ), pick["gate"]
 
 
+WF_BLOCK = 52          # re-choose the gate once a year
+WF_MIN_TRAIN = 156     # three years of OOS-score weeks before the first choice
+
+
+def walk_forward_gate(rows: list[dict[str, Any]], gates: tuple[float, ...],
+                      directional, metrics, block: int = WF_BLOCK,
+                      min_train: int = WF_MIN_TRAIN) -> dict[str, Any]:
+    """Choose the gate on rows[:t] only, trade it on rows[t:t+block].
+
+    Selection rule (fixed in advance): highest mean directional return among
+    gates with >= MIN_TRADES_TO_JUDGE trades in the training rows; ties ->
+    the higher gate. If none qualifies the block is not traded.
+    """
+    import statistics as st
+    oos: list[float] = []
+    picks: list[dict[str, Any]] = []
+    for t in range(min_train, len(rows), block):
+        train, test = rows[:t], rows[t:t + block]
+        cand = []
+        for g in gates:
+            r = directional(train, g)
+            if len(r) >= MIN_TRADES_TO_JUDGE:
+                cand.append((st.fmean(r), g))
+        if not cand:
+            picks.append({"from": test[0]["period"], "gate": None})
+            continue
+        _, g = max(cand)
+        picks.append({"from": test[0]["period"], "gate": g})
+        oos += directional(test, g)
+    m = metrics(oos, "walk_forward_gate") if oos else {}
+    return {"rule": "argmax mean directional return on prior weeks only, "
+                    f"re-chosen every {block} weeks after {min_train} training weeks",
+            "picks": picks, "oos_trades": len(oos),
+            "oos_from": picks[0]["from"] if picks else None,
+            "mean_return": m.get("mean_return"), "hit_rate": m.get("hit_rate"),
+            "profit_factor": m.get("profit_factor")}
+
+
 def main(argv: list[str] | None = None) -> int:
     eng = GateSweepEngine()
     res = eng.run({})
@@ -265,6 +311,11 @@ def main(argv: list[str] | None = None) -> int:
               f"{_pct(lr['hit_rate']):>9} "
               f"{r['live_log_trades'] if r['live_log_trades'] is not None else '-':>7}"
               f"{flag}")
+    wf = d.get("walk_forward_gate") or {}
+    print(f"\n  WALK-FORWARD (gate chosen on prior weeks only, from {wf.get('oos_from')}): "
+          f"{wf.get('oos_trades')} trades, hit {_pct(wf.get('hit_rate'))}, "
+          f"mean {_pct(wf.get('mean_return'))}, PF {_num(wf.get('profit_factor'))}")
+    print("  The table above and the verdict are IN-SAMPLE for the gate choice.")
     print(f"\n  VERDICT: {d['verdict']}")
     for w in (res.warnings or []):
         print(f"  ⚠ {w}")

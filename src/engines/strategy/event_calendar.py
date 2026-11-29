@@ -85,5 +85,6 @@ def upcoming(readout_calendar: dict[str, Any] | None, today: date, days: int = 7
     if latest is None or latest < horizon:
         unknown.append("config/event_calendar.json has no sourced events past "
                        f"{latest} — add the next OPEC+/FOMC/COT dates from their own pages")
+    unknown += list(cal.get("known_unknowns", []))
     return {"window_days": days, "events": sel, "unknown": unknown,
             "policy_note": "Blackouts are Kippa policy, not a prop rule; news trading is allowed by ETF and Phidias."}

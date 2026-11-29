@@ -197,11 +197,26 @@ def sourced_evidence(today: date) -> dict[str, Any]:
         if ev.get("status") not in ("active", "monitoring"):
             continue
         src = ns["events"].get(ev["id"])
+        assessed, basis = ev.get("severity_last_assessed"), "legacy hand-set"
+        if reg.get("scoring") == "rubric_v1":
+            # Defect 8: in rubric mode the severity date is the rubric's
+            # measurement date; the legacy hand-set date is kept separately.
+            assessed, basis = None, "unscored (rubric)"
+            if ev.get("rubric"):
+                from src.intelligence.geopolitical import severity_rubric as sr
+                try:
+                    rr = sr.score_event(ev["rubric"], today)
+                    if rr.get("scored"):
+                        assessed, basis = rr["as_of"], "rubric measurement"
+                except sr.RubricError:
+                    basis = "rubric invalid"
         events.append({"id": ev["id"], "status": ev["status"],
                        "last_sourced": src, "sourced_days_old": age(src),
                        "last_update": ev.get("last_update"),
-                       "severity_last_assessed": ev.get("severity_last_assessed"),
-                       "severity_days_old": age(ev.get("severity_last_assessed"))})
+                       "severity_last_assessed": assessed,
+                       "severity_basis": basis,
+                       "legacy_severity_assessed": ev.get("severity_last_assessed"),
+                       "severity_days_old": age(assessed)})
     chokepoints = []
     for cp in sorted({o.get("chokepoint") for o in reg.get("chokepoint_status", [])}):
         latest = ss.latest_status(cp)
@@ -489,12 +504,12 @@ def to_markdown(r: dict[str, Any]) -> str:
                      f"{c['days_old'] if c['days_old'] is not None else '—'} | "
                      f"{c['capacity_percent'] if c['capacity_percent'] is not None else '—'} | "
                      f"{'yes' if c['dated_source'] else 'NO (legacy entry)'} |")
-        L += ["", "| Event | Status | Last dated source | Days old | Severity last assessed |",
-              "|---|---|---|---|---|"]
+        L += ["", "| Event | Status | Last dated source | Days old | Severity measured | Basis |",
+              "|---|---|---|---|---|---|"]
         for e in se["events"]:
             L.append(f"| {e['id']} | {e['status']} | {e['last_sourced'] or 'none'} | "
                      f"{e['sourced_days_old'] if e['sourced_days_old'] is not None else '—'} | "
-                     f"{e['severity_last_assessed'] or '—'} |")
+                     f"{e['severity_last_assessed'] or '—'} | {e.get('severity_basis', '')} |")
     rv = r.get("severity_rubric") or {}
     if rv.get("mode") == "rubric_v1":
         L += ["", "### Geo severity rubric v1 (evidence-based; legacy hand-set severity not used)",
@@ -557,7 +572,7 @@ def to_markdown(r: dict[str, Any]) -> str:
     else:
         ms = s["market_stats"]
         L.append(f"ATR14 {ms['atr14']} · gap basis {s['gap_basis']} = {s['gap_used']} "
-                 f"(median {ms['wk_median']}, max {ms['wk_max']}, n={ms['wk_n']}) · "
+                 f"(median {ms['wk_median']}, max {ms['wk_max']}, n={ms['wk_n']}, roll sessions excluded {ms.get('wk_excluded_roll_sessions', 'n/a')}) · "
                  f"bars {ms['first_date']}..{ms['last_date']} · {s['market_source']}")
         L += ["", "| Account | Buffer | DLL | 25% | 33% | 50% | Tail check |",
               "|---|---|---|---|---|---|---|"]

@@ -123,44 +123,18 @@ def fetch_cl_daily(start: str = "2010-01-01") -> pd.DataFrame:
     return df
 
 
-def _is_bday(d: date) -> bool:
-    # weekends plus the fixed-date NYMEX holidays (Jan 1, Jul 4, Dec 25);
-    # moving holidays are ignored (rare +-1 day error in the roll date)
-    return d.weekday() < 5 and (d.month, d.day) not in ((1, 1), (7, 4), (12, 25))
-
-
-def _bdays_before(d: date, n: int) -> date:
-    while n:
-        d -= timedelta(days=1)
-        if _is_bday(d):
-            n -= 1
-    return d
-
-
-def cl_last_trade(year: int, month: int) -> date:
-    """CME CL rule: trading terminates 3 business days before the 25th of the
-    month before the delivery month; if the 25th is not a business day, 3
-    business days before the last business day preceding the 25th.
-    Weekends and fixed-date holidays only (rare +-1 day error)."""
-    py, pm = (year, month - 1) if month > 1 else (year - 1, 12)
-    d25 = date(py, pm, 25)
-    if not _is_bday(d25):
-        d25 = _bdays_before(d25, 1)
-    return _bdays_before(d25, 3)
+# Calendar moved to src/data/cme_calendar.py (defect 5: full NYMEX holiday
+# set instead of weekends + Jan 1/Jul 4/Dec 25).
+from src.data.cme_calendar import (  # noqa: E402
+    business_days_before as _bdays_before, cl_last_trade,
+    is_business_day as _is_bday, roll_sessions,
+)
 
 
 def roll_days(dates: pd.Series) -> set[pd.Timestamp]:
     """First session after each CL last-trade date."""
-    ds = sorted(pd.to_datetime(dates))
-    out: set[pd.Timestamp] = set()
-    y0, y1 = ds[0].year, ds[-1].year + 1
-    for y in range(y0, y1 + 1):
-        for m in range(1, 13):
-            lt = pd.Timestamp(cl_last_trade(y, m))
-            nxt = next((d for d in ds if d > lt), None)
-            if nxt is not None and ds[0] < nxt:
-                out.add(nxt)
-    return out
+    ds = [d.date() for d in pd.to_datetime(dates)]
+    return {pd.Timestamp(d) for d in roll_sessions(ds) if d > ds[0]}
 
 
 def adjust(cl: pd.DataFrame, spot: pd.DataFrame | None) -> pd.DataFrame:

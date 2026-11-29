@@ -34,9 +34,34 @@ TREND_THRESHOLD = 0.02         # ±2% over 5 sessions = directional
 ANNUALIZATION = 252 ** 0.5
 
 
+MIN_CLOSES = 260
+
+
+def single_source(df, warnings: list[str] | None = None):
+    """Defect 3 (2026-11-28 audit): never compute returns across the RWTC
+    spot / CL=F futures splice. Use the series of the newest row's source
+    alone when it has enough history; otherwise fall back to the longest
+    single-source series and say so."""
+    if "source" not in df or df["source"].nunique() <= 1:
+        return df
+    df = df.sort_values("date")
+    newest = df["source"].iloc[-1]
+    same = df[df["source"] == newest]
+    if len(same) >= MIN_CLOSES:
+        return same.reset_index(drop=True)
+    counts = df["source"].value_counts()
+    other = counts.index[0]
+    if warnings is not None:
+        warnings.append(
+            f"Only {len(same)} {newest} closes (< {MIN_CLOSES}); momentum uses the "
+            f"{other} series alone ({counts.iloc[0]} closes, ends "
+            f"{df[df['source'] == other]['date'].iloc[-1].date()}) rather than splicing.")
+    return df[df["source"] == other].reset_index(drop=True)
+
+
 class PriceMomentumEngine(Engine):
     name = "price_momentum"
-    version = "1.0"
+    version = "1.1"
     output_name = "price_momentum"
 
     def validate_input(self, inputs: dict[str, Any]) -> None:
@@ -54,6 +79,7 @@ class PriceMomentumEngine(Engine):
         self, inputs: dict[str, Any], warnings: list[str]
     ) -> tuple[dict[str, Any], list[str]]:
         df = load_price_history()          # EIA history + live CL=F tail
+        df = single_source(df, warnings)
         if len(df) < 260:
             raise ValueError(f"Need ≥260 daily closes, got {len(df)}.")
 
@@ -101,9 +127,10 @@ class PriceMomentumEngine(Engine):
             "direction": direction,
         }
         evidence = [
-            f"spliced price history through {last_date} "
-            f"({len(df)} closes; tail source: {price_source} — "
-            f"EIA RWTC + live CL=F via data/wti_live.csv)"
+            f"single-source price history ({price_source}) through {last_date} "
+            f"({len(df)} closes; no RWTC/CL=F splice"
+            + ("; CL=F is the continuous front month, roll days included)"
+               if price_source == "CL=F" else ")")
         ]
         return data, evidence
 

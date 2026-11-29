@@ -163,8 +163,17 @@ def market_stats(rows: list[tuple]) -> dict[str, Any]:
     atr = sum(tr[:14]) / 14
     for x in tr[14:]:
         atr = (atr * 13 + x) / 14
-    wk = sorted(abs(rows[i][1] - rows[i - 1][4]) for i in range(1, len(rows))
-                if (rows[i][0] - rows[i - 1][0]).days >= 3)
+    # Defect 4 (2026-11-28 audit): on the continuous CL=F series the first
+    # session after a CL last-trade date jumps to the next contract, so the
+    # "gap" there is partly the calendar spread, not market risk. Exclude
+    # those sessions; report how many were dropped.
+    from src.data.cme_calendar import roll_sessions
+    rolls = roll_sessions(r[0] for r in rows)
+    gaps = [i for i in range(1, len(rows)) if (rows[i][0] - rows[i - 1][0]).days >= 3]
+    kept = [i for i in gaps if rows[i][0] not in rolls]
+    if len(kept) < 10:          # not enough clean weekends: keep all, say so
+        kept = gaps
+    wk = sorted(abs(rows[i][1] - rows[i - 1][4]) for i in kept)
     return {
         "first_date": str(rows[0][0]), "last_date": str(rows[-1][0]),
         "last_close": round(rows[-1][4], 4), "n_bars": len(rows),
@@ -172,6 +181,9 @@ def market_stats(rows: list[tuple]) -> dict[str, Any]:
         "wk_median": round(statistics.median(wk), 4),
         "wk_p95": round(wk[int(0.95 * (len(wk) - 1))], 4),
         "wk_max": round(wk[-1], 4),
+        "wk_excluded_roll_sessions": len(gaps) - len(kept),
+        "wk_basis": "weekend/holiday gaps on CL=F continuous, roll sessions excluded "
+                    "(src/data/cme_calendar.py)",
     }
 
 

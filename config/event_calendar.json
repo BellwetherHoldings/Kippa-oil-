@@ -1,20 +1,147 @@
 {
-  "_schema": "Dated market events for the trade-plan blackout calendar. ONLY dates read from the publisher's own page (or a press release) are listed; each carries source and retrieved date. WPSR and STEO dates are computed live from EIA pages by src/cli/readout.py and are not duplicated here. Blackout windows are a Kippa risk POLICY (owner may change), not a prop-firm rule: ETF and Phidias both allow news trading.",
+  "_schema": "Dated market events for the trade-plan blackout calendar. ONLY dates read from the publisher's own page (or a press release) are listed; each carries source and retrieved date. WPSR and STEO dates are computed live from EIA pages by src/cli/readout.py and are not duplicated here. Blackout windows are a Kippa risk POLICY (owner may change), not a prop-firm rule: ETF and Phidias both allow news trading. Updated 2026-11-29: 2027 FOMC dates, verified STEO and COT times; see known_unknowns.",
   "blackout_policy": {
-    "WPSR": {"minutes_before": 30, "minutes_after": 30, "note": "EIA weekly petroleum status report, normally Wed 10:30 ET"},
-    "STEO": {"minutes_before": 30, "minutes_after": 30, "time_et": "12:00", "time_status": "unverified (EIA lists the date only)"},
-    "OPEC+": {"whole_day": true, "note": "OPEC+ often decides on weekends; treat the next session open as a gap event"},
-    "FOMC": {"minutes_before": 30, "minutes_after": 60, "time_et": "14:00", "time_status": "unverified (the Fed calendar page lists dates only; statements are customarily 2:00 p.m. ET)"},
-    "CFTC_COT": {"minutes_before": 0, "minutes_after": 0, "time_et": "15:30", "note": "informational only; refreshes the readout's positioning input"}
+    "WPSR": {
+      "minutes_before": 30,
+      "minutes_after": 30,
+      "note": "EIA weekly petroleum status report, normally Wed 10:30 ET"
+    },
+    "STEO": {
+      "minutes_before": 30,
+      "minutes_after": 30,
+      "time_et": "12:00",
+      "time_status": "verified: EIA STEO release schedule says normally 12:00-12:15 pm ET (https://www.eia.gov/outlooks/steo/release_schedule.php, 2026-11-29)"
+    },
+    "OPEC+": {
+      "whole_day": true,
+      "note": "OPEC+ often decides on weekends; treat the next session open as a gap event"
+    },
+    "FOMC": {
+      "minutes_before": 30,
+      "minutes_after": 60,
+      "time_et": "14:00",
+      "time_status": "unverified (the Fed calendar page lists dates only; statements are customarily 2:00 p.m. ET)"
+    },
+    "CFTC_COT": {
+      "minutes_before": 0,
+      "minutes_after": 0,
+      "time_et": "15:30",
+      "note": "informational only; refreshes the readout's positioning input",
+      "time_status": "verified: 'released at 3:30 p.m. Eastern time' (https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm, 2026-11-29)"
+    }
   },
   "events": [
-    {"kind": "OPEC+", "date": "2026-11-29", "title": "42nd OPEC and non-OPEC Ministerial Meeting + 69th JMMC + seven-country monthly meeting", "source": "https://www.opec.org/pr-detail/2033620-1-november-2026.html", "retrieved": "2026-11-28", "time_status": "start time not announced"},
-    {"kind": "FOMC", "date": "2026-12-09", "title": "FOMC meeting Dec 8-9 (statement day, SEP meeting)", "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", "retrieved": "2026-11-28"},
-    {"kind": "CFTC_COT", "date": "2026-11-30", "title": "COT release (delayed for federal holiday)", "source": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm", "retrieved": "2026-11-28"},
-    {"kind": "CFTC_COT", "date": "2026-12-04", "title": "COT release", "source": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm", "retrieved": "2026-11-28"},
-    {"kind": "CFTC_COT", "date": "2026-12-11", "title": "COT release", "source": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm", "retrieved": "2026-11-28"},
-    {"kind": "CFTC_COT", "date": "2026-12-18", "title": "COT release", "source": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm", "retrieved": "2026-11-28"},
-    {"kind": "CFTC_COT", "date": "2026-12-28", "title": "COT release (delayed for federal holiday)", "source": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm", "retrieved": "2026-11-28"},
-    {"kind": "FOMC", "date": "2027-01-27", "title": "FOMC meeting Jan 26-27 (statement day; tentative)", "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", "retrieved": "2026-11-28"}
+    {
+      "kind": "OPEC+",
+      "date": "2026-11-29",
+      "title": "42nd OPEC and non-OPEC Ministerial Meeting + 69th JMMC + seven-country monthly meeting",
+      "source": "https://www.opec.org/pr-detail/2033620-1-november-2026.html",
+      "retrieved": "2026-11-28",
+      "time_status": "start time not announced"
+    },
+    {
+      "kind": "CFTC_COT",
+      "date": "2026-11-30",
+      "title": "COT release (delayed for federal holiday)",
+      "source": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm",
+      "retrieved": "2026-11-29"
+    },
+    {
+      "kind": "CFTC_COT",
+      "date": "2026-12-04",
+      "title": "COT release",
+      "source": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm",
+      "retrieved": "2026-11-29"
+    },
+    {
+      "kind": "FOMC",
+      "date": "2026-12-09",
+      "title": "FOMC meeting Dec 8-9 (statement day, SEP meeting)",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "retrieved": "2026-11-28"
+    },
+    {
+      "kind": "CFTC_COT",
+      "date": "2026-12-11",
+      "title": "COT release",
+      "source": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm",
+      "retrieved": "2026-11-29"
+    },
+    {
+      "kind": "CFTC_COT",
+      "date": "2026-12-18",
+      "title": "COT release",
+      "source": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm",
+      "retrieved": "2026-11-29"
+    },
+    {
+      "kind": "CFTC_COT",
+      "date": "2026-12-28",
+      "title": "COT release (delayed for federal holiday)",
+      "source": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm",
+      "retrieved": "2026-11-29"
+    },
+    {
+      "kind": "FOMC",
+      "date": "2027-01-27",
+      "title": "FOMC meeting Jan 26-27 2027 (statement on day 2; tentative until confirmed at the preceding meeting)",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "retrieved": "2026-11-29"
+    },
+    {
+      "kind": "FOMC",
+      "date": "2027-03-17",
+      "title": "FOMC meeting Mar 16-17 2027 (statement on day 2; tentative until confirmed at the preceding meeting)",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "retrieved": "2026-11-29"
+    },
+    {
+      "kind": "FOMC",
+      "date": "2027-04-28",
+      "title": "FOMC meeting Apr 27-28 2027 (statement on day 2; tentative until confirmed at the preceding meeting)",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "retrieved": "2026-11-29"
+    },
+    {
+      "kind": "FOMC",
+      "date": "2027-06-09",
+      "title": "FOMC meeting Jun 8-9 2027 (statement on day 2; tentative until confirmed at the preceding meeting)",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "retrieved": "2026-11-29"
+    },
+    {
+      "kind": "FOMC",
+      "date": "2027-07-28",
+      "title": "FOMC meeting Jul 27-28 2027 (statement on day 2; tentative until confirmed at the preceding meeting)",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "retrieved": "2026-11-29"
+    },
+    {
+      "kind": "FOMC",
+      "date": "2027-09-15",
+      "title": "FOMC meeting Sep 14-15 2027 (statement on day 2; tentative until confirmed at the preceding meeting)",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "retrieved": "2026-11-29"
+    },
+    {
+      "kind": "FOMC",
+      "date": "2027-10-27",
+      "title": "FOMC meeting Oct 26-27 2027 (statement on day 2; tentative until confirmed at the preceding meeting)",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "retrieved": "2026-11-29"
+    },
+    {
+      "kind": "FOMC",
+      "date": "2027-11-17",
+      "title": "FOMC meeting Nov 16-17 2027 (statement on day 2; tentative until confirmed at the preceding meeting)",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "retrieved": "2026-11-29"
+    }
+  ],
+  "known_unknowns": [
+    "CFTC COT release dates after 2026-12-28: the CFTC page lists a tentative schedule 'through 2026' only (checked 2026-11-29).",
+    "Next OPEC+ meeting after 2026-11-29: OPEC names it in that meeting's closing statement, which was not yet published at 2026-11-29 01:45 CT.",
+    "FOMC statement time (customarily 2:00 p.m. ET) is not on the Fed calendar page: unverified.",
+    "The Fed page lists no December 2027 meeting; the Oct/Nov 2027 rows carry a 'Monetary Policy Strategy Meeting' label whose attachment is ambiguous in the page markup."
   ]
 }
