@@ -25,6 +25,7 @@ Governed by docs/016_CLI.md. Commands:
     oil security audit     Secrets hygiene scan of tracked files
     oil deploy check       Release-readiness gate (audit + tests + env)
     oil api serve          Start the API on 127.0.0.1:8000
+    oil terminal serve     Open the Kippa terminal (local screen, read-only)
     oil system run [full]  Run every doc's engine (full = re-pull data first)
     oil watch run [mins]   Continuous mode: cycle + Discord post every N min
     oil discord test       Post the current read to Discord once
@@ -283,6 +284,25 @@ def _api_serve(arg=None):
     uvicorn.run("src.api.app:app", host="127.0.0.1", port=8000)
 
 
+def _terminal_serve(arg=None):
+    """Start the local Kippa terminal and (unless told not to) open a browser."""
+    import os
+
+    from src.api import terminal
+
+    port = int(arg) if arg and str(arg).isdigit() else terminal.PORT
+    url = f"http://{terminal.HOST}:{port}/"
+    if os.getenv("KIPPA_NO_BROWSER", "").strip() not in ("1", "true", "yes"):
+        import threading
+        import webbrowser
+
+        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+
+    print(f"Kippa terminal → {url}")
+    print("Local only; read-only; cannot place orders. Press Ctrl+C to stop.")
+    terminal.serve(port=port)
+
+
 def _watch_run(arg=None):
     from src.engines.automation import watch
     watch.main([arg] if arg else [])
@@ -486,6 +506,7 @@ COMMANDS = {
     ("security", "audit"): _security_audit,
     ("deploy", "check"): _deploy_check,
     ("api", "serve"): _api_serve,
+    ("terminal", "serve"): _terminal_serve,
     ("system", "run"): _system_run,
     ("watch", "run"): _watch_run,
     ("discord", "test"): _discord_test,

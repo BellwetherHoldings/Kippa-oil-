@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kippa Terminal</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --bg:#f7f7f5; --card:#ffffff; --ink:#15171a; --ink-dim:#4a5057;
+    --line:#c9ced6; --line-strong:#8d959f;
+    --good:#0a6b3d; --bad:#9a1f1f; --warn:#7a4a00; --flat:#3c4450;
+    --accent:#14467a; --focus:#0b63d6;
+    --fs:15px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#111316; --card:#1b1e22; --ink:#f2f4f6; --ink-dim:#b4bcc5;
+      --line:#363c44; --line-strong:#5d666f;
+      --good:#49d18b; --bad:#ff8a8a; --warn:#f0bb5e; --flat:#aab3bd;
+      --accent:#7db3ee; --focus:#8cc2ff;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111316; --card:#1b1e22; --ink:#f2f4f6; --ink-dim:#b4bcc5;
+    --line:#363c44; --line-strong:#5d666f;
+    --good:#49d18b; --bad:#ff8a8a; --warn:#f0bb5e; --flat:#aab3bd;
+    --accent:#7db3ee; --focus:#8cc2ff;
+  }
+  [data-size="large"]{ --fs:17px; }
+  [data-size="xlarge"]{ --fs:20px; }
+
+  *{box-sizing:border-box}
+  html,body{max-width:100%; overflow-x:hidden}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:var(--fs)/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:0 0 3rem;
+  }
+  a{color:var(--accent)}
+  :focus-visible{outline:3px solid var(--focus); outline-offset:2px; border-radius:4px}
+
+  .skip{position:absolute;left:-9999px;top:0;background:var(--card);padding:.6rem 1rem;z-index:100}
+  .skip:focus{left:.5rem;top:.5rem}
+
+  header{
+    position:sticky; top:0; z-index:20; background:var(--card);
+    border-bottom:2px solid var(--line-strong); padding:.7rem 1rem;
+    display:flex; flex-wrap:wrap; gap:.6rem; align-items:center;
+  }
+  header h1{font-size:1.1em; margin:0 .6rem 0 0; letter-spacing:.01em}
+  .spacer{flex:1 1 auto}
+  button{
+    font:inherit; font-size:.95em; color:var(--ink); background:var(--card);
+    border:2px solid var(--line-strong); border-radius:6px;
+    padding:.4rem .7rem; cursor:pointer; min-height:40px;
+  }
+  button:hover{border-color:var(--accent)}
+  button[aria-pressed="true"]{background:var(--accent); color:var(--card); border-color:var(--accent)}
+  .stamp{color:var(--ink-dim); font-size:.9em; font-variant-numeric:tabular-nums}
+
+  main{max-width:1500px; margin:0 auto; padding:1rem}
+  h2{font-size:1em; text-transform:uppercase; letter-spacing:.07em;
+     color:var(--ink-dim); margin:1.6rem 0 .6rem; font-weight:700}
+
+  .banner{
+    border:2px solid var(--line-strong); border-left:7px solid var(--warn);
+    background:var(--card); border-radius:8px; padding:.8rem 1rem; margin:.5rem 0 0;
+  }
+  .banner.alert{border-left-color:var(--bad)}
+  .banner h3{margin:0 0 .3rem; font-size:1.02em}
+  .banner p{margin:.25rem 0; color:var(--ink-dim)}
+  .banner ul{margin:.4rem 0 0; padding-left:1.2rem; color:var(--ink-dim)}
+  .banner li{margin:.25rem 0; overflow-wrap:anywhere}
+  .card,.banner,.sub,.date{overflow-wrap:anywhere}
+
+  .grid{display:grid; gap:.8rem; grid-template-columns:repeat(auto-fit,minmax(255px,1fr))}
+  .card{
+    background:var(--card); border:2px solid var(--line); border-radius:8px;
+    padding:.8rem .9rem; position:relative;
+  }
+  .card:focus-within{border-color:var(--accent)}
+  .card.sel{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+  .card h3{margin:0 0 .35rem; font-size:.95em; color:var(--ink-dim); font-weight:700;
+           padding-right:2.2rem}
+  .val{font-size:1.85em; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.15}
+  .sub{color:var(--ink-dim); font-size:.93em; margin-top:.15rem}
+  .date{color:var(--ink-dim); font-size:.86em; margin-top:.5rem;
+        border-top:1px solid var(--line); padding-top:.4rem; font-variant-numeric:tabular-nums}
+  .helpbtn{position:absolute; top:.55rem; right:.55rem; min-height:32px; padding:.1rem .5rem;
+           border-radius:50%; font-weight:700; line-height:1}
+  .help{margin-top:.6rem; padding:.6rem; background:var(--bg); border:1px dashed var(--line-strong);
+        border-radius:6px; font-size:.93em; color:var(--ink)}
+  .mark{font-weight:700}
+  .good{color:var(--good)} .bad{color:var(--bad)} .warnc{color:var(--warn)} .flatc{color:var(--flat)}
+  .missing{color:var(--warn); font-weight:700; font-size:1.1em}
+
+  .chartwrap{background:var(--card); border:2px solid var(--line); border-radius:8px; padding:.8rem}
+  svg.chart{width:100%; height:auto; min-height:230px; display:block; overflow:visible}
+  .chart text{fill:var(--ink-dim); font-size:11px}
+  .chart .axis{stroke:var(--line-strong); stroke-width:1}
+  .chart .pl{fill:none; stroke:var(--accent); stroke-width:2.5}
+  .chart .mk{stroke:var(--warn); stroke-width:1; stroke-dasharray:3 3; opacity:.8}
+
+  .tablewrap{overflow-x:auto; -webkit-overflow-scrolling:touch; margin:.4rem 0}
+  table{width:100%; min-width:430px; border-collapse:collapse; font-size:.93em}
+  th,td{white-space:nowrap}
+  th,td{text-align:left; padding:.4rem .5rem; border-bottom:1px solid var(--line);
+        font-variant-numeric:tabular-nums; vertical-align:top}
+  th{color:var(--ink-dim); font-size:.9em; text-transform:uppercase; letter-spacing:.04em}
+  .num{text-align:right}
+
+  dialog{border:2px solid var(--line-strong); border-radius:10px; background:var(--card);
+         color:var(--ink); max-width:min(520px,92vw); padding:0}
+  dialog::backdrop{background:rgba(0,0,0,.55)}
+  .dlg-h{display:flex; align-items:center; gap:.5rem; padding:.8rem 1rem;
+         border-bottom:2px solid var(--line)}
+  .dlg-h h3{margin:0; font-size:1.05em}
+  .dlg-b{padding:.8rem 1rem; max-height:60vh; overflow:auto}
+  .lrow{display:flex; gap:.6rem; align-items:flex-start; padding:.55rem 0;
+        border-bottom:1px solid var(--line)}
+  .lrow:last-child{border-bottom:none}
+  .lrow input{width:20px; height:20px; margin-top:.2rem; flex:0 0 auto; accent-color:var(--accent)}
+  .lrow .meta{color:var(--ink-dim); font-size:.88em}
+  .pill{display:inline-block; border:1.5px solid currentColor; border-radius:999px;
+        padding:0 .45rem; font-size:.82em; font-weight:700; margin-left:.35rem}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  @media (max-width:560px){
+    .val{font-size:1.5em}
+    header h1{flex:1 1 100%}
+    .grid{grid-template-columns:1fr}
+  }
+  @media print{ header{position:static} button{display:none} }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header>
+  <h1>Kippa Terminal</h1>
+  <span class="stamp" id="stamp">loading…</span>
+  <span class="spacer"></span>
+  <button id="refresh" accesskey="r"><span aria-hidden="true">↻</span> Refresh</button>
+  <button id="layersBtn" aria-haspopup="dialog">Layers</button>
+  <button id="sizeBtn" aria-label="Change text size">Text size</button>
+  <button id="themeBtn" aria-label="Switch light or dark">Theme</button>
+</header>
+
+<main id="main">
+  <div id="alerts" role="region" aria-label="Data integrity warnings"></div>
+
+  <h2 id="h-signal">The signal, and whether it has ever worked</h2>
+  <div id="edge" class="banner alert"></div>
+  <div class="grid" id="panels" role="list" style="margin-top:.8rem"></div>
+
+  <h2 id="h-chart">Price</h2>
+  <div class="chartwrap">
+    <div id="chartMeta" class="stamp" style="margin-bottom:.5rem"></div>
+    <svg class="chart" id="chart" viewBox="0 0 900 300" role="img"
+         aria-labelledby="h-chart" preserveAspectRatio="none"></svg>
+    <div id="chartDesc" class="sub"></div>
+  </div>
+
+  <h2 id="h-layers">Data layers</h2>
+  <div class="grid" id="layerPanels"></div>
+</main>
+
+<dialog id="layersDlg" aria-labelledby="layersTitle">
+  <div class="dlg-h"><h3 id="layersTitle">Data layers</h3><span class="spacer"></span>
+    <button id="layersClose" autofocus>Close</button></div>
+  <div class="dlg-b" id="layersBody"></div>
+</dialog>
+
+<dialog id="sizeDlg" aria-labelledby="sizeTitle">
+  <div class="dlg-h"><h3 id="sizeTitle">Text size</h3><span class="spacer"></span>
+    <button id="sizeClose" autofocus>Close</button></div>
+  <div class="dlg-b">
+    <div class="lrow"><button data-size="normal">Normal</button></div>
+    <div class="lrow"><button data-size="large">Large</button></div>
+    <div class="lrow"><button data-size="xlarge">Extra large</button></div>
+  </div>
+</dialog>
+
+<div class="sr" id="live" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const LS="kippa.terminal.v1";
+const prefs=Object.assign({size:"normal",theme:"",off:[],lastPanel:""},load());
+function load(){try{return JSON.parse(localStorage.getItem(LS))||{}}catch(e){return{}}}
+function save(){try{localStorage.setItem(LS,JSON.stringify(prefs))}catch(e){}}
+function say(m){$("#live").textContent=m}
+
+document.documentElement.dataset.size=prefs.size;
+if(prefs.theme) document.documentElement.dataset.theme=prefs.theme;
+
+const fmt=(v)=>{
+  if(v===null||v===undefined) return "—";
+  if(typeof v!=="number") return String(v);
+  if(Math.abs(v)<1 && v!==0) return v.toFixed(3);      // signal scores
+  return v.toLocaleString(undefined,{maximumFractionDigits:2});
+};
+
+// Direction is never conveyed by colour alone: a symbol and a word go with it.
+function tone(key,value){
+  if(typeof value!=="number") return {cls:"flatc",sym:"",word:""};
+  if(key==="signal"){
+    if(value>0.2)  return {cls:"good",sym:"▲",word:"leaning higher"};
+    if(value<-0.2) return {cls:"bad", sym:"▼",word:"leaning lower"};
+    return {cls:"flatc",sym:"■",word:"no clear lean"};
+  }
+  if(key==="risk"||key==="geo"){
+    if(value>=60) return {cls:"bad", sym:"▲",word:"elevated"};
+    if(value>=35) return {cls:"warnc",sym:"◆",word:"moderate"};
+    return {cls:"good",sym:"▼",word:"low"};
+  }
+  if(key==="confidence"){
+    if(value>=70) return {cls:"good",sym:"▲",word:"trusted"};
+    if(value>=40) return {cls:"warnc",sym:"◆",word:"partly trusted"};
+    return {cls:"bad",sym:"▼",word:"weak"};
+  }
+  return {cls:"flatc",sym:"",word:""};
+}
+const ageWord=d=>d===null||d===undefined?"date unknown":
+  d===0?"today":d===1?"1 day old":d+" days old";
+
+let BOARD=null, LAYERS=[];
+
+async function getJSON(u){const r=await fetch(u,{cache:"no-store"});
+  if(!r.ok) throw new Error(u+" → "+r.status); return r.json();}
+
+async function refresh(){
+  say("Refreshing.");
+  $("#stamp").textContent="refreshing…";
+  try{
+    BOARD=await getJSON("/api/board");
+    renderAlerts(); renderEdge(); renderPanels(); renderChart();
+    $("#stamp").textContent="updated "+new Date().toLocaleTimeString();
+  }catch(e){
+    $("#stamp").textContent="could not load";
+    $("#alerts").innerHTML='<div class="banner alert"><h3>The screen could not load its data</h3>'+
+      '<p>'+esc(e.message)+'</p><p>Is the server still running? Close the window and run the '+
+      'starter again.</p></div>';
+  }
+  try{ LAYERS=(await getJSON("/api/layers")).layers; await renderLayers(); }
+  catch(e){ $("#layerPanels").innerHTML='<div class="card"><h3>Layers</h3>'+
+    '<p class="sub">Could not list layers: '+esc(e.message)+'</p></div>'; }
+  say("Updated.");
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function renderAlerts(){
+  const it=BOARD.integrity, el=$("#alerts");
+  if(!it||!it.count){ el.innerHTML=""; return; }
+  el.innerHTML='<div class="banner alert" tabindex="0">'+
+    '<h3><span aria-hidden="true">⚠</span> '+it.count+' thing(s) make these numbers mean less than they look</h3>'+
+    '<ul>'+it.notes.map(n=>"<li>"+esc(n)+"</li>").join("")+"</ul></div>";
+}
+
+function renderEdge(){
+  const e=BOARD.edge, el=$("#edge");
+  if(!e){el.innerHTML="";return;}
+  let rows="";
+  if(e.signals&&e.signals.length){
+    rows='<div class="tablewrap"><table><caption class="sr">Backtest result per signal</caption><thead><tr>'+
+      '<th scope="col">Signal</th><th scope="col">Verdict</th>'+
+      '<th scope="col" class="num">1-week IC</th><th scope="col">Held up over time?</th>'+
+      '</tr></thead><tbody>'+
+      e.signals.map(s=>'<tr><td>'+esc(s.name)+'</td><td>'+
+        (s.verdict_1w==="not predictive"
+          ? '<span class="bad mark">✖ not predictive</span>'
+          : '<span class="good mark">✔ '+esc(s.verdict_1w||"—")+'</span>')+
+        '</td><td class="num">'+fmt(s.ic_1w)+'</td><td>'+
+        (s.drift?'<span class="bad mark">✖ sign-flipped ('+fmt(s.ic_first_half)+
+          ' → '+fmt(s.ic_second_half)+')</span>':'<span class="good mark">✔ stable</span>')+
+        '</td></tr>').join("")+"</tbody></table>";
+  }
+  const nb=(e.not_backtestable&&e.not_backtestable.length)
+    ? '<p><strong>Never tested at all:</strong> '+esc(e.not_backtestable.join("; "))+'</p>' : "";
+  el.innerHTML='<h3><span aria-hidden="true">✖</span> '+esc(e.headline)+'</h3>'+
+    '<p>'+esc(e.detail)+'</p>'+rows+nb+
+    '<p><strong>Plain words:</strong> when this was checked against history, it did not '+
+    'predict the next week\'s price. Treat the signal below as something to study, not a '+
+    'reason to trade.</p>'+
+    (e.as_of?'<p class="stamp">Backtest run '+esc(e.as_of)+'</p>':"");
+}
+
+function renderPanels(){
+  const host=$("#panels");
+  host.innerHTML=BOARD.panels.map(p=>{
+    let t=tone(p.key,p.value);
+      if(p.caveat) t={cls:"warnc",sym:"⚠",word:"understated — read below"};
+  const body = p.missing
+      ? '<div class="missing"><span aria-hidden="true">⚠</span> No data</div>'+
+        '<div class="sub">Nothing published for this yet. Run the pipeline.</div>'
+      : '<div class="val '+t.cls+'"><span aria-hidden="true">'+t.sym+'</span> '+fmt(p.value)+'</div>'+
+        (t.word?'<div class="sub '+t.cls+'"><span class="mark">'+esc(t.word)+'</span></div>':"")+
+        (p.sub?'<div class="sub">'+esc(p.sub)+'</div>':"")+
+        (p.caveat?'<div class="help" style="border-style:solid;border-color:var(--warn)">'+
+          '<span aria-hidden="true">⚠</span> '+esc(p.caveat)+'</div>':"");
+    return '<div class="card" role="listitem" data-key="'+esc(p.key)+'" tabindex="0" '+
+      'aria-label="'+esc(p.title+": "+fmt(p.value)+" "+(t.word||"")+", "+ageWord(p.age_days))+'">'+
+      '<button class="helpbtn" aria-expanded="false" aria-label="What does '+esc(p.title)+
+      ' mean?">?</button><h3>'+esc(p.title)+'</h3>'+body+
+      '<div class="date"><span aria-hidden="true">🕑</span> '+esc(p.as_of||"date unknown")+
+      ' · '+ageWord(p.age_days)+'</div>'+
+      '<div class="help" hidden>'+esc(p.help)+'</div></div>';
+  }).join("");
+
+  host.querySelectorAll(".helpbtn").forEach(b=>b.addEventListener("click",ev=>{
+    ev.stopPropagation();
+    const card=b.closest(".card"), h=card.querySelector(".help");
+    const open=h.hidden; h.hidden=!open; b.setAttribute("aria-expanded",String(open));
+    say(open?"Explanation shown.":"Explanation hidden.");
+  }));
+  host.querySelectorAll(".card").forEach(c=>{
+    c.addEventListener("focus",()=>{prefs.lastPanel=c.dataset.key;save();mark();});
+    c.addEventListener("click",()=>{prefs.lastPanel=c.dataset.key;save();mark();});
+    c.addEventListener("keydown",e=>{
+      if(e.key==="Enter"||e.key===" "){e.preventDefault();c.querySelector(".helpbtn").click();}
+    });
+  });
+  mark();
+  const last=host.querySelector('.card[data-key="'+(prefs.lastPanel||"")+'"]');
+  if(last) last.scrollIntoView({block:"nearest"});
+}
+function mark(){ $$("#panels .card").forEach(c=>
+  c.classList.toggle("sel",c.dataset.key===prefs.lastPanel)); }
+
+function renderChart(){
+  const p=BOARD.price, svg=$("#chart"), meta=$("#chartMeta"), desc=$("#chartDesc");
+  if(!p||!p.available){
+    svg.innerHTML=''; meta.textContent="No price data.";
+    desc.textContent=(p&&p.reason)||"data/wti_live.csv is missing. Press Refresh after the pipeline runs.";
+    return;
+  }
+  const s=p.series.slice(-260);
+  meta.textContent=p.instrument+" · latest $"+p.latest.toFixed(2)+" on "+p.as_of+
+    " · showing "+s.length+" trading days";
+  const W=900,H=300,L=52,R=12,T=12,B=28;
+  const lo=Math.min(...s.map(d=>d.close)), hi=Math.max(...s.map(d=>d.close));
+  const pad=(hi-lo)*0.08||1, y0=lo-pad, y1=hi+pad;
+  const X=i=>L+i*(W-L-R)/Math.max(1,s.length-1);
+  const Y=v=>T+(y1-v)*(H-T-B)/(y1-y0);
+  const idx=new Map(s.map((d,i)=>[d.date,i]));
+
+  let marks="";
+  for(const layer of LAYERS){
+    if(layer.render!=="price_markers"||prefs.off.includes(layer.key)) continue;
+    const data=layerCache[layer.key];
+    if(!data||data.health==="failed") continue;
+    const pts=(data.points||[]);
+    const every=pts.length>60?Math.ceil(pts.length/60):1;  // cap visible flags
+    for(let n=0;n<pts.length;n++){
+      if(n%every) continue;
+      const pt=pts[n];
+      const i=idx.get(pt.date); if(i===undefined) continue;
+      marks+='<line class="mk" x1="'+X(i).toFixed(1)+'" y1="'+T+'" x2="'+X(i).toFixed(1)+
+        '" y2="'+(H-B)+'"></line>';
+    }
+  }
+  const path=s.map((d,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(d.close).toFixed(1)).join(" ");
+  let ticks="";
+  for(let k=0;k<=4;k++){
+    const v=y0+(y1-y0)*k/4, yy=Y(v).toFixed(1);
+    ticks+='<line class="axis" x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+
+      '" opacity=".25"></line><text x="6" y="'+(+yy+4)+'">$'+v.toFixed(0)+'</text>';
+  }
+  const step=Math.max(1,Math.floor(s.length/6));
+  for(let i=0;i<s.length;i+=step)
+    ticks+='<text x="'+X(i).toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle">'+s[i].date.slice(2,7)+'</text>';
+
+  svg.innerHTML=ticks+marks+'<path class="pl" d="'+path+'"></path>';
+  svg.setAttribute("aria-label","WTI closing price from "+s[0].date+" to "+s[s.length-1].date+
+    ", ranging $"+lo.toFixed(2)+" to $"+hi.toFixed(2)+". Latest $"+p.latest.toFixed(2)+".");
+  const mkLayers=LAYERS.filter(l=>l.render==="price_markers"&&!prefs.off.includes(l.key));
+  desc.textContent="Dashed vertical lines mark: "+
+    (mkLayers.length?mkLayers.map(l=>l.name).join(", ")+".":"nothing (no marker layer is on).")+
+    " Gaps in the line are days with no published close — they are left empty, not filled in.";
+}
+
+const layerCache={};
+async function renderLayers(){
+  const host=$("#layerPanels"); host.innerHTML="";
+  await Promise.all(LAYERS.map(async l=>{
+    if(prefs.off.includes(l.key)) return;
+    try{ layerCache[l.key]=await getJSON("/api/layers/"+encodeURIComponent(l.key)); }
+    catch(e){ layerCache[l.key]={health:"failed",message:e.message,name:l.name,
+      summary:"Could not reach this layer.",points:[]}; }
+  }));
+  for(const l of LAYERS){
+    if(prefs.off.includes(l.key)) continue;
+    const d=layerCache[l.key]||{}; 
+    if(l.render!=="panel"&&d.health==="ok") continue; // chart layers draw on the chart
+    host.insertAdjacentHTML("beforeend",layerCard(l,d));
+  }
+  const errs=LAYERS.length?"":"";
+  if(!host.children.length) host.innerHTML='<div class="card"><h3>Data layers</h3>'+
+    '<p class="sub">Every layer is either switched off or drawn on the chart above. '+
+    'Open the Layers menu to turn one on.</p></div>';
+  host.querySelectorAll(".helpbtn").forEach(b=>b.addEventListener("click",ev=>{
+    ev.stopPropagation();
+    const h=b.closest(".card").querySelector(".help");
+    const open=h.hidden; h.hidden=!open; b.setAttribute("aria-expanded",String(open));
+  }));
+  renderChart();
+}
+function layerCard(l,d){
+  const state = d.health==="failed" ? {cls:"bad",sym:"✖",word:"Not working"}
+            : d.health==="stale"  ? {cls:"warnc",sym:"⚠",word:"Old data"}
+            : {cls:"good",sym:"✔",word:"Working"};
+  const pts=(d.points||[]).slice(-6).reverse();
+  let table="";
+  if(pts.length&&pts[0].month!==undefined){
+    table='<div class="tablewrap"><table><thead><tr><th scope="col">Month</th><th scope="col" class="num">'+
+      esc(d.units||"value")+'</th><th scope="col" class="num">vs normal</th></tr></thead><tbody>'+
+      pts.map(p=>{
+        const v=p.vs_baseline_pct;
+        const t=v===null||v===undefined?{cls:"flatc",sym:""}:
+          (v<=-50?{cls:"bad",sym:"▼"}:v<=-25?{cls:"warnc",sym:"▼"}:
+           Math.abs(v)<25?{cls:"good",sym:"■"}:{cls:"good",sym:"▲"});
+        return '<tr><td>'+esc(p.month)+'</td><td class="num">'+
+          (p.quantity===0?'<span class="bad mark">0 — stopped</span>':fmt(p.quantity))+
+          '</td><td class="num '+t.cls+'"><span aria-hidden="true">'+t.sym+'</span> '+
+          (v===null||v===undefined?"—":v.toFixed(0)+"%")+'</td></tr>';
+      }).join("")+"</tbody></table></div>";
+  }
+  const caveat=d.extra&&d.extra.caveat?'<p class="sub"><strong>Limits:</strong> '+esc(d.extra.caveat)+'</p>':"";
+  const served=d.extra&&d.extra.served_from==="cache"
+    ? '<p class="sub warnc"><span aria-hidden="true">⚠</span> Live feed unreachable — showing the last saved copy.</p>':"";
+  return '<div class="card" tabindex="0" aria-label="'+esc(l.name+": "+state.word)+'">'+
+    '<button class="helpbtn" aria-expanded="false" aria-label="What does '+esc(l.name)+' mean?">?</button>'+
+    '<h3>'+esc(l.name)+'<span class="pill '+state.cls+'"><span aria-hidden="true">'+state.sym+
+    '</span> '+state.word+'</span></h3>'+
+    '<div class="sub">'+esc(d.summary||"")+'</div>'+
+    (d.message?'<div class="sub '+state.cls+'">'+esc(d.message)+'</div>':"")+
+    served+table+caveat+
+    '<div class="date"><span aria-hidden="true">🕑</span> '+esc(d.as_of||"date unknown")+
+    ' · '+ageWord(d.age_days)+' · source: '+esc(l.source)+'</div>'+
+    '<div class="help" hidden>'+esc(l.help_text||"")+'</div></div>';
+}
+
+// ---- Layers menu
+$("#layersBtn").addEventListener("click",async()=>{
+  const body=$("#layersBody");
+  let errs=[];
+  try{ const r=await getJSON("/api/layers"); LAYERS=r.layers; errs=r.import_errors||[]; }catch(e){}
+  body.innerHTML=(errs.length?'<div class="banner alert"><h3>Broken layer file(s)</h3><ul>'+
+      errs.map(e=>"<li>"+esc(e.module)+": "+esc(e.error)+"</li>").join("")+"</ul></div>":"")+
+    (LAYERS.length?LAYERS.map(l=>{
+      const on=!prefs.off.includes(l.key);
+      return '<div class="lrow"><input type="checkbox" id="ly-'+esc(l.key)+'" '+(on?"checked":"")+
+        '><label for="ly-'+esc(l.key)+'"><strong>'+esc(l.name)+'</strong>'+
+        '<div class="meta">Shows as: '+esc({price_line:"a line on the price chart",
+          price_markers:"markers on the price chart",panel:"its own panel"}[l.render]||l.render)+
+        ' · refreshes every '+esc(humanMins(l.refresh_minutes))+
+        '<br>Source: '+esc(l.source)+'</div></label></div>';
+    }).join(""):'<p>No layers installed. Drop a file in <code>src/api/layers/</code>.</p>');
+  body.querySelectorAll("input[type=checkbox]").forEach(cb=>cb.addEventListener("change",()=>{
+    const key=cb.id.slice(3);
+    prefs.off = cb.checked ? prefs.off.filter(k=>k!==key) : [...new Set([...prefs.off,key])];
+    save(); say((cb.checked?"Layer on: ":"Layer off: ")+key); renderLayers();
+  }));
+  $("#layersDlg").showModal();
+});
+const humanMins=m=>m>=10080?Math.round(m/10080)+" week(s)":m>=1440?Math.round(m/1440)+" day(s)":m+" minutes";
+$("#layersClose").addEventListener("click",()=>$("#layersDlg").close());
+$("#sizeBtn").addEventListener("click",()=>$("#sizeDlg").showModal());
+$("#sizeClose").addEventListener("click",()=>$("#sizeDlg").close());
+$$("#sizeDlg [data-size]").forEach(b=>b.addEventListener("click",()=>{
+  prefs.size=b.dataset.size; document.documentElement.dataset.size=prefs.size; save();
+  say("Text size: "+prefs.size); $("#sizeDlg").close();
+}));
+$("#themeBtn").addEventListener("click",()=>{
+  const cur=document.documentElement.dataset.theme||"";
+  const next=cur==="dark"?"light":cur==="light"?"":"dark";
+  if(next) document.documentElement.dataset.theme=next;
+  else delete document.documentElement.dataset.theme;
+  prefs.theme=next; save(); say("Theme: "+(next||"follows your system"));
+});
+$("#refresh").addEventListener("click",refresh);
+
+// Keyboard: j/k move between panels, ? opens help on the focused one.
+document.addEventListener("keydown",e=>{
+  if(e.target.matches("input,textarea")) return;
+  const cards=$$("#panels .card");
+  if(e.key==="j"||e.key==="k"){
+    const i=cards.findIndex(c=>c===document.activeElement);
+    const n=e.key==="j"?(i+1)%cards.length:(i<=0?cards.length-1:i-1);
+    cards[n]?.focus(); e.preventDefault();
+  }
+  if(e.key==="?"&&document.activeElement?.classList.contains("card")){
+    document.activeElement.querySelector(".helpbtn").click(); e.preventDefault();
+  }
+  if(e.key==="r"&&!e.metaKey&&!e.ctrlKey){ refresh(); }
+});
+
+refresh();
+</script>
+</body>
+</html>
