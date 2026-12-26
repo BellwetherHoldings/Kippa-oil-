@@ -204,6 +204,12 @@ class GeopoliticalIntelligenceEngine(Engine):
                                                "severity is not used)",
                                      "legacy_severity": ev.get("severity"),
                                      "chokepoint": ev.get("chokepoint"),
+                                     # Deliberate ONLY if the registry says so in
+                                     # writing. A missing rubric with no stated
+                                     # exemption is an unfilled gap, and silently
+                                     # calling that "by design" is how a gap becomes
+                                     # invisible.
+                                     "deliberate": bool(ev.get("rubric_exempt")),
                                      "instrument_notes": inst_notes})
                     continue
                 try:
@@ -214,6 +220,7 @@ class GeopoliticalIntelligenceEngine(Engine):
                                      "reason": f"rubric invalid: {exc}",
                                      "legacy_severity": ev.get("severity"),
                                      "chokepoint": ev.get("chokepoint"),
+                                     "deliberate": False,  # malformed, not intended
                                      "instrument_notes": inst_notes})
                     continue
                 if not r["scored"]:
@@ -222,6 +229,18 @@ class GeopoliticalIntelligenceEngine(Engine):
                                      "legacy_severity": ev.get("severity"),
                                      "chokepoint": ev.get("chokepoint"),
                                      "stale_as_of": r.get("as_of"),
+                                     # A rubric can decline to score for two very
+                                     # different reasons. Aged-out or unsourced
+                                     # evidence is a FAILURE to measure something we
+                                     # meant to measure. An ambiguous direction or an
+                                     # out-of-scope category is a recorded JUDGEMENT.
+                                     # Only the former should suppress a directional
+                                     # claim; treating both alike leaves the warning
+                                     # permanently lit, which teaches the reader to
+                                     # ignore it.
+                                     "deliberate": not (
+                                         "older than" in r["reason"]
+                                         or "no sourced kbd" in r["reason"]),
                                      "instrument_notes": inst_notes})
                     continue
                 warnings.extend(inst_notes)
@@ -350,15 +369,17 @@ class GeopoliticalIntelligenceEngine(Engine):
             })
             evidence.extend(ev["sources"])
 
+        failed = [u for u in unscored if not u.get("deliberate")]
+        deliberate = [u for u in unscored if u.get("deliberate")]
         if not contributions:
             raise ValueError("No scoreable (active/monitoring, sourced) events."
                              + (f" Unscored: {[u['id'] for u in unscored]}"
                                 if unscored else ""))
-        if rubric_mode and unscored:
+        if rubric_mode and failed:
             warnings.append(
-                f"{len(unscored)} active/monitoring event(s) UNSCORED by the rubric "
+                f"{len(failed)} active/monitoring event(s) UNSCORED — FAILED to score "
                 f"(contribute 0): " + "; ".join(f"{u['id']} ({u['reason']})"
-                                                 for u in unscored))
+                                                 for u in failed))
 
         risk_score = round(100 * (1.0 - survival), 1)
         contributions.sort(key=lambda c: c["event_score"], reverse=True)
@@ -377,18 +398,18 @@ class GeopoliticalIntelligenceEngine(Engine):
         # historical run); what changes is that the unmeasured exposure is now
         # reported beside it and cannot be mistaken for safety.
         unmeasured_chokepoints = sorted({
-            u["chokepoint"] for u in unscored
+            u["chokepoint"] for u in failed
             if u.get("chokepoint") and u["status"] == "active"
         })
         unmeasured_share = round(
             sum(CHOKEPOINT_FLOW_SHARE.get(c, 0.0) for c in unmeasured_chokepoints), 2
         )
         unmeasured_severity_max = max(
-            (u["legacy_severity"] for u in unscored
+            (u["legacy_severity"] for u in failed
              if isinstance(u.get("legacy_severity"), (int, float))),
             default=None,
         )
-        measurement_complete = not unscored
+        measurement_complete = not failed
 
         data = {
             "risk_score": risk_score,
@@ -397,14 +418,21 @@ class GeopoliticalIntelligenceEngine(Engine):
             # Downstream MUST NOT read risk_score as a complete picture when
             # this is False.
             "measurement_complete": measurement_complete,
-            "unmeasured_event_count": len(unscored),
+            "unmeasured_event_count": len(failed),
+            # Out of scope on purpose (LNG not crude, diplomatic catalyst, a
+            # direction the registry records as ambiguous). Reported so they stay
+            # visible, excluded from the alarm so the alarm keeps meaning something.
+            "excluded_by_design_count": len(deliberate),
+            "excluded_by_design": [
+                {"id": u["id"], "reason": u["reason"]} for u in deliberate
+            ],
             "unmeasured_chokepoints": unmeasured_chokepoints,
             "unmeasured_seaborne_trade_share": unmeasured_share,
             "unmeasured_severity_max": unmeasured_severity_max,
             "risk_level_qualified": (
                 _risk_level(risk_score) if measurement_complete else
                 f"{_risk_level(risk_score)} as scored — "
-                f"{len(unscored)} event(s) could not be measured"
+                f"{len(failed)} event(s) could not be measured"
             ),
             # as_of is the EVIDENCE date: the newest last_update among the
             # scored events. It used to be the run date, which made a 98-day

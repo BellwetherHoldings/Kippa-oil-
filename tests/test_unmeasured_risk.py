@@ -37,8 +37,29 @@ def test_measurement_completeness_is_reported(geo):
     assert isinstance(geo["measurement_complete"], bool)
 
 
-def test_unmeasured_events_are_counted(geo):
-    assert geo["unmeasured_event_count"] == len(geo["unscored_events"])
+def test_unscored_events_split_into_failures_and_deliberate_exclusions(geo):
+    """Two very different things used to share one count.
+
+    An event whose evidence aged out is a FAILURE to measure. An event the
+    registry declares out of scope (LNG not crude, a diplomatic catalyst, a
+    direction recorded as ambiguous) is a JUDGEMENT. Only failures should
+    raise the alarm; lumping them together leaves the warning permanently lit,
+    which teaches the reader to ignore it.
+    """
+    assert (geo["unmeasured_event_count"] + geo["excluded_by_design_count"]
+            == len(geo["unscored_events"]))
+    for entry in geo["excluded_by_design"]:
+        assert entry["reason"], f"{entry['id']} excluded with no stated reason"
+
+
+def test_a_missing_rubric_without_a_stated_exemption_counts_as_a_failure(geo):
+    """A gap must not be able to hide as a design decision."""
+    for entry in geo["unscored_events"]:
+        if "no rubric inputs" in entry["reason"] and ":" not in entry["reason"]:
+            assert not entry.get("deliberate"), (
+                f"{entry['id']} has no rubric and no stated exemption, so it is "
+                "an unfilled gap, not an intentional exclusion"
+            )
 
 
 def test_incomplete_measurement_carries_a_qualified_level(geo):
