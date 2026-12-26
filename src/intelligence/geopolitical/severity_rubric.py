@@ -29,7 +29,9 @@ Inputs (all in the event's `rubric.inputs` block; every present value carries
 
 Unknown inputs never get a made-up value. A required unknown leaves the event
 unscored; an optional unknown uses the neutral multiplier below AND lowers
-the confidence by the listed penalty. Inputs older than MAX_INPUT_AGE_DAYS
+the confidence by the listed penalty. The headline measurement's age decays
+confidence continuously (see age_confidence); other inputs older than
+MAX_INPUT_AGE_DAYS
 are treated as unknown.
 
 Calibration constant (owner may change; it is a model choice, not a market
@@ -72,8 +74,33 @@ OFFSETS_UNKNOWN_CONF = 0.85
 CONFLICT_RATIO = 2.0
 CONFLICT_PENALTY = 0.70
 APPROXIMATE_PENALTY = 0.90               # volume derived from "about / roughly"
-MAX_INPUT_AGE_DAYS = 30
+MAX_INPUT_AGE_DAYS = 30        # supporting detail (duration refs, prior volume)
 ENFORCEMENT_WINDOW_DAYS = 14
+
+# --- staleness of the HEADLINE measurement -------------------------------
+# This replaced a hard gate. volume_at_risk older than MAX_INPUT_AGE_DAYS used
+# to make the whole event unscoreable, so trust was total on day 30 and zero
+# on day 31. That is not a conservative design, it is an arbitrary one, and it
+# produced this platform's worst published error: on 2026-12-26 the Strait of
+# Hormuz — closed, severity 10, roughly a third of seaborne oil trade — scored
+# ZERO because its evidence was 31 days old. It missed the gate by a single
+# day, and zero then rendered to the reader as calm: risk 5.6/100 LOW, no
+# chokepoints disrupted, 0% of trade at risk.
+#
+# Evidence does not stop meaning anything overnight; it means progressively
+# less. Confidence now decays with age instead:
+#
+#   age <= FULL_TRUST_DAYS            full confidence, no penalty
+#   FULL_TRUST_DAYS .. HORIZON        linear decay, 1.0 -> 0.0
+#   age > MEASUREMENT_HORIZON_DAYS    excluded (the factor is already 0 there,
+#                                     so there is NO discontinuity anywhere)
+#
+# The horizon is a judgement and is deliberately generous, because the decay
+# now does the work: by day 50 the factor is already 0.22, so an event near
+# the horizon carries almost no weight whether it is included or not. That is
+# the point — the exact cut-off stops mattering once it is not a cliff.
+FULL_TRUST_DAYS = 14           # matches the platform's existing notion of recent
+MEASUREMENT_HORIZON_DAYS = 60
 CRUDE_DIRECTIONS = ("supply_loss", "ambiguous")
 
 
@@ -89,9 +116,33 @@ def _refs_ok(block: dict[str, Any], name: str, today: date) -> None:
 
 
 def _fresh(as_of: str | None, today: date) -> bool:
+    """Is a piece of SUPPORTING detail current enough to use as a fact?
+
+    Still a boolean, and deliberately unchanged. Its two call sites (duration
+    refs, prior volume) already degrade gracefully — they fall back to
+    "unknown" with a confidence penalty rather than discarding the event — so
+    neither was ever a cliff.
+    """
     if not as_of:
         return False
     return (today - date.fromisoformat(as_of)).days <= MAX_INPUT_AGE_DAYS
+
+
+def age_confidence(as_of: str | None, today: date) -> float:
+    """Confidence multiplier for the age of the headline measurement.
+
+    Continuous: 1.0 while fresh, decaying linearly to exactly 0.0 at the
+    horizon, so excluding beyond the horizon introduces no jump.
+    """
+    if not as_of:
+        return 0.0
+    age = (today - date.fromisoformat(as_of)).days
+    if age <= FULL_TRUST_DAYS:
+        return 1.0
+    if age >= MEASUREMENT_HORIZON_DAYS:
+        return 0.0
+    span = MEASUREMENT_HORIZON_DAYS - FULL_TRUST_DAYS
+    return round(1.0 - (age - FULL_TRUST_DAYS) / span, 4)
 
 
 def validate_rubric(rub: dict[str, Any], today: date | None = None) -> None:
@@ -165,9 +216,18 @@ def score_event(rub: dict[str, Any], today: date | None = None) -> dict[str, Any
     if vol.get("value_kbd") is None:
         return {"scored": False, "reason": "volume_at_risk unknown (no sourced kbd)",
                 "steps": steps, "as_of": None}
-    if not _fresh(vol.get("as_of"), today):
+    age_cf = age_confidence(vol.get("as_of"), today)
+    if age_cf <= 0.0:
         return {"scored": False, "reason": f"volume_at_risk as_of {vol.get('as_of')} is "
-                f"older than {MAX_INPUT_AGE_DAYS} days", "steps": steps, "as_of": vol.get("as_of")}
+                f"older than {MEASUREMENT_HORIZON_DAYS} days",
+                "steps": steps, "as_of": vol.get("as_of")}
+    if age_cf < 1.0:
+        _age = (today - date.fromisoformat(vol["as_of"])).days
+        conf *= age_cf
+        penalties.append(f"measurement {_age}d old x{age_cf}")
+        steps.append(f"volume_at_risk is {_age} days old -> confidence x{age_cf} "
+                     f"(full trust to {FULL_TRUST_DAYS}d, zero at "
+                     f"{MEASUREMENT_HORIZON_DAYS}d)")
     v = float(vol["value_kbd"])
     steps.append(f"volume at risk = {v:,.0f} kbd"
                  + (f" [{vol['derivation']}]" if vol.get("derivation") else ""))

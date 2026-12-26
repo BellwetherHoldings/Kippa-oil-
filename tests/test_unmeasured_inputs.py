@@ -241,3 +241,62 @@ def test_both_zero_variance_outcomes_are_reachable(tmp_path, monkeypatch):
     alerts = MonitoringEngine().run().data["alerts"]
     assert any("outlier" in a["message"] for a in alerts)
     assert not any("frozen" in a["message"] for a in alerts)
+
+
+# ------------------------------------------- staleness decay (geopolitical)
+
+def test_evidence_age_decays_confidence_instead_of_gating_it():
+    """The fourth cliff, and the one that caused this platform's worst
+    published error: full trust on day 30, zero on day 31."""
+    from datetime import date, timedelta
+    import src.intelligence.geopolitical.severity_rubric as sr
+
+    T = date(2026, 12, 26)
+
+    def factor(age):
+        return sr.age_confidence((T - timedelta(days=age)).isoformat(), T)
+
+    vals = [factor(a) for a in range(0, 121)]
+    assert all(b <= a + 1e-12 for a, b in zip(vals, vals[1:])), (
+        "older evidence must never be trusted more")
+    assert max(a - b for a, b in zip(vals, vals[1:])) < 0.05, (
+        "no single day may drop confidence by a large step")
+    assert factor(sr.FULL_TRUST_DAYS) == 1.0
+    assert factor(sr.MEASUREMENT_HORIZON_DAYS) == 0.0
+    assert factor(sr.MEASUREMENT_HORIZON_DAYS + 30) == 0.0
+    assert sr.age_confidence(None, T) == 0.0, (
+        "undated evidence is not fresh evidence")
+
+
+def test_the_exact_day_that_broke_hormuz_now_scores():
+    """31 days: one day past the old gate. Scored 0.00 and rendered as calm."""
+    from datetime import date, timedelta
+    import src.intelligence.geopolitical.severity_rubric as sr
+    T = date(2026, 12, 26)
+    f = sr.age_confidence((T - timedelta(days=31)).isoformat(), T)
+    assert 0.3 < f < 0.9, (
+        f"31-day-old evidence scores {f}; it must be discounted but not erased")
+
+
+def test_the_horizon_cut_off_is_continuous():
+    """Excluding past the horizon must introduce no jump, because confidence
+    is already ~0 when the exclusion takes over."""
+    from datetime import date, timedelta
+    import src.intelligence.geopolitical.severity_rubric as sr
+    T = date(2026, 12, 26)
+    last_included = sr.age_confidence(
+        (T - timedelta(days=sr.MEASUREMENT_HORIZON_DAYS - 1)).isoformat(), T)
+    assert last_included < 0.05, (
+        f"confidence {last_included} the day before the horizon is too high "
+        f"for the cut-off to be smooth")
+
+
+def test_supporting_detail_still_uses_the_plain_boolean():
+    """_fresh was deliberately left alone. Its call sites fall back to
+    'unknown' with a penalty rather than discarding the event, so neither was
+    ever a cliff — and changing them would have been scope creep."""
+    import src.intelligence.geopolitical.severity_rubric as sr
+    assert sr.MAX_INPUT_AGE_DAYS == 30, (
+        "the supporting-detail window was not part of this fix")
+    assert sr.MEASUREMENT_HORIZON_DAYS > sr.MAX_INPUT_AGE_DAYS
+    assert sr.FULL_TRUST_DAYS < sr.MAX_INPUT_AGE_DAYS

@@ -50,13 +50,43 @@ def test_volume_caps_at_scale():
     assert sr.score_event(_rub(vol=20000, prior=20000), T)["severity"] == 10.0
 
 
-def test_missing_or_stale_volume_is_unscored():
+def test_missing_volume_is_unscored():
     r = _rub()
     r["inputs"]["volume_at_risk"] = {"value_kbd": None}
     assert sr.score_event(r, T)["scored"] is False
+
+
+def test_stale_volume_is_discounted_not_discarded():
+    """This test used to assert that 31-day-old evidence was UNSCORED.
+
+    That was the cliff, and it is the defect that scored a closed Strait of
+    Hormuz at zero for being one day past a 30-day gate. 31 days now scores,
+    with confidence reduced for its age.
+    """
     old = (T - timedelta(days=31)).isoformat()
     out = sr.score_event(_rub(as_of=old), T)
+    assert out["scored"] is True, "31-day-old evidence must still be scored"
+    fresh = sr.score_event(_rub(), T)
+    assert out["confidence"] < fresh["confidence"], (
+        "stale evidence must cost confidence")
+    assert any("31d old" in p for p in out["penalties"]), out["penalties"]
+
+
+def test_volume_past_the_horizon_is_unscored():
+    beyond = (T - timedelta(days=sr.MEASUREMENT_HORIZON_DAYS + 1)).isoformat()
+    out = sr.score_event(_rub(as_of=beyond), T)
     assert out["scored"] is False and "older than" in out["reason"]
+
+
+def test_the_horizon_itself_is_not_a_cliff():
+    """Exclusion beyond the horizon introduces no jump, because confidence has
+    already decayed to zero by the time it applies."""
+    just_inside = (T - timedelta(days=sr.MEASUREMENT_HORIZON_DAYS - 1)).isoformat()
+    out = sr.score_event(_rub(as_of=just_inside), T)
+    if out["scored"]:
+        assert out["confidence"] < 0.05, (
+            f"confidence {out['confidence']} one day inside the horizon is too "
+            f"high for the cut-off to be smooth")
 
 
 def test_ambiguous_direction_is_unscored():
