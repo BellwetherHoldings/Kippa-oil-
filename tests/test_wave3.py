@@ -12,7 +12,8 @@ sys.path.insert(0, str(REPO_ROOT))
 
 import src.engines.strategy.engine as strategy_mod
 from src.engines.backtesting.engine import _verdict
-from src.engines.strategy.engine import SIZE_BY_TIER, StrategyEngine
+from src.engines.strategy.engine import (SIZE_BY_TIER, StrategyEngine,
+                                        confidence_size_multiplier)
 
 
 # ---------------------------------------------------------------------------
@@ -105,9 +106,17 @@ def test_strategy_long_when_bullish(strategy_artifacts):
     assert result.ok
     s = result.data["stance"]
     assert s["direction"] == "long"
-    # severe risk must halve the size: high tier (0.75) × min(1, .4/.6) × 0.5
+    # Severe risk must halve the size. The confidence multiplier is no longer
+    # the flat tier value (this used to hard-code 0.75 for "high"): size is
+    # continuous in the confidence SCORE, so 80.0 sits below the high band's
+    # midpoint and sizes slightly under 0.75. Derive it rather than restate it,
+    # so this test keeps checking the risk halving and not the curve.
+    conf_mult = confidence_size_multiplier(80.0)
+    assert conf_mult < SIZE_BY_TIER["high"], (
+        "80.0 is below the high band midpoint, so it must size under the "
+        "nominal tier value")
     assert s["suggested_size_0_1"] == pytest.approx(
-        0.75 * (0.4 / 0.6) * 0.5, abs=0.01)
+        conf_mult * (0.4 / 0.6) * 0.5, abs=0.01)
     assert result.data["invalidation_triggers"]
     assert result.data["human_oversight"]
 
@@ -130,3 +139,7 @@ def test_size_tiers_monotonic():
     order = ["very_low", "low", "moderate", "high", "very_high"]
     sizes = [SIZE_BY_TIER[t] for t in order]
     assert sizes == sorted(sizes)
+    # The tier table is now the set of anchors the size curve is built from
+    # rather than the sizes themselves, so its ordering still has to hold.
+    mults = [confidence_size_multiplier(c) for c in (20, 50, 67.5, 82.5, 95)]
+    assert mults == sorted(mults)

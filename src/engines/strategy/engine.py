@@ -29,7 +29,12 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from src.engines.base import DATA_DIR, Engine, load_artifact
+from src.engines.confidence.engine import TIERS as CONFIDENCE_TIERS
 
+# Nominal size per doc 008 tier. These are no longer applied as a step
+# function — see confidence_size_multiplier — but they remain the anchors the
+# curve is built from, so the documented policy and the arithmetic cannot
+# drift apart.
 SIZE_BY_TIER = {
     "very_high": 1.0,
     "high": 0.75,
@@ -37,6 +42,66 @@ SIZE_BY_TIER = {
     "low": 0.25,
     "very_low": 0.0,
 }
+
+# Below this confidence there is no position at all. This was the one
+# deliberate part of the old step function and it stays an absolute zero,
+# not a small number that rounds to one.
+NO_POSITION_BELOW = 40.0
+
+
+def _tier_bands() -> list[tuple[float, float, str]]:
+    """(low, high, name) per tier, ascending, from the confidence engine's
+    own table rather than a second copy of the thresholds."""
+    asc = sorted(((float(lo), name) for lo, name in CONFIDENCE_TIERS))
+    bands = []
+    for i, (lo, name) in enumerate(asc):
+        hi = asc[i + 1][0] if i + 1 < len(asc) else 100.0
+        bands.append((lo, hi, name))
+    return bands
+
+
+def _size_anchors() -> list[tuple[float, float]]:
+    """Points the size curve passes through.
+
+    Each tier's nominal size is anchored at the MIDDLE of its confidence band,
+    not at its edges. That choice matters: anchoring at the bottom of each band
+    would halve every position, anchoring at the top would inflate them all.
+    Anchoring at the midpoint keeps the documented policy intact on average
+    within a tier while letting size move continuously across it.
+    """
+    pts = {0.0: 0.0, NO_POSITION_BELOW: 0.0, 100.0: 1.0}
+    for lo, hi, name in _tier_bands():
+        if SIZE_BY_TIER[name] == 0.0:
+            continue
+        pts[(lo + hi) / 2.0] = SIZE_BY_TIER[name]
+    return sorted(pts.items())
+
+
+def confidence_size_multiplier(confidence_score: float) -> float:
+    """Size as a continuous function of confidence.
+
+    THE DEFECT THIS REPLACES. Size was SIZE_BY_TIER[tier], a step function on
+    the doc 008 boundaries at 40/60/75/90. At a boundary one tenth of a
+    confidence point changed position size by FIFTY PERCENT: 74.9 sized at
+    0.50, 75.0 at 0.75. Confidence is an estimate assembled from four noisy
+    factors; nothing about it is precise to a tenth of a point, so the
+    boundary was manufacturing a large, arbitrary decision out of measurement
+    noise. It also meant a genuine improvement from 60 to 74 bought nothing,
+    and the platform sat at 72.8 — close enough to the edge that a rounding
+    difference upstream could have moved real money.
+
+    Monotonic, continuous, and still zero below NO_POSITION_BELOW.
+    """
+    c = max(0.0, min(100.0, float(confidence_score)))
+    if c < NO_POSITION_BELOW:
+        return 0.0
+    anchors = _size_anchors()
+    for (x0, y0), (x1, y1) in zip(anchors, anchors[1:]):
+        if x0 <= c <= x1:
+            if x1 == x0:
+                return y1
+            return y0 + (y1 - y0) * (c - x0) / (x1 - x0)
+    return anchors[-1][1]
 
 
 def _load(name: str) -> dict[str, Any] | None:
@@ -75,7 +140,8 @@ class StrategyEngine(Engine):
                      "short" if score < -0.2 else "flat")
         tier = fd["confidence_tier"]
         conviction = round(abs(score) * fd["confidence_score"] / 100, 3)
-        base_size = SIZE_BY_TIER[tier] * min(1.0, abs(score) / 0.6)
+        conf_mult = confidence_size_multiplier(fd["confidence_score"])
+        base_size = conf_mult * min(1.0, abs(score) / 0.6)
 
         # risk overlay: severe/critical platform risk halves size again
         risk_mult = 0.5 if rd["overall_risk_level"] in ("severe", "critical") \
@@ -85,8 +151,10 @@ class StrategyEngine(Engine):
         reasoning = [
             f"Composite {score:+.2f} ({cd['label']}) from "
             f"{len(cd['components'])} freshness-weighted components.",
-            f"Confidence {fd['confidence_score']}/100 ({tier}) → "
-            f"guidance: {fd['interpretation']}.",
+            f"Confidence {fd['confidence_score']}/100 ({tier}) → size "
+            f"multiplier ×{conf_mult:.3f} (continuous in confidence; the tier "
+            f"label is for reading, not for sizing). "
+            f"Guidance: {fd['interpretation']}.",
             f"Platform risk {rd['overall_risk_score']}/100 "
             f"({rd['overall_risk_level']}, top: {rd['top_risk']}) → "
             f"size multiplier ×{risk_mult}.",
