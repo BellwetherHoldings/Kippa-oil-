@@ -238,6 +238,14 @@ class RiskEngine(Engine):
         scores = [a["score"] for a in assessments]
         overall = round(0.6 * max(scores) + 0.4 * (sum(scores) / len(scores)), 1)
 
+        if UNCOVERED_CATEGORIES:
+            warnings.append(
+                f"{len(UNCOVERED_CATEGORIES)} risk category(ies) not assessed "
+                f"by this engine: {', '.join(UNCOVERED_CATEGORIES)}. They "
+                f"contribute nothing to overall_risk_score, so a real risk in "
+                f"them reads here as no risk."
+            )
+
         data = {
             "overall_risk_score": overall,
             "overall_risk_level": _risk_level(overall),
@@ -245,6 +253,20 @@ class RiskEngine(Engine):
             "top_risk": assessments[0]["category"],
             "assessments": assessments,
             "categories_not_covered": UNCOVERED_CATEGORIES,
+            # An unassessed category contributes nothing to overall_risk_score,
+            # so a real regulatory risk would read here as no risk at all. The
+            # gap was already declared in this artifact but the headline carried
+            # no sign of it; `risk_level_qualified` puts it where the number is.
+            "categories_assessed": len(assessments),
+            "categories_declared": len(assessments) + len(UNCOVERED_CATEGORIES),
+            "category_coverage": round(
+                len(assessments) / (len(assessments) + len(UNCOVERED_CATEGORIES)), 3),
+            "complete": not UNCOVERED_CATEGORIES,
+            "risk_level_qualified": (
+                _risk_level(overall) if not UNCOVERED_CATEGORIES
+                else f"{_risk_level(overall)} (of {len(assessments)} assessed "
+                     f"categories; {', '.join(UNCOVERED_CATEGORIES)} not assessed)"
+            ),
             "methodology": "per-category probability × impact; overall = "
                            "0.6·max + 0.4·mean (worst risk dominates)",
         }

@@ -137,7 +137,24 @@ class SupplyChainIntelligenceEngine(Engine):
                 "Too few supply chain metrics available to score reliably."
             )
 
+        # The score is renormalized over the weight that ARRIVED, so a metric
+        # that failed to fetch is silently redistributed across the rest. That
+        # is the right arithmetic, but it must not be an invisible one: a
+        # reader seeing "62.7/100 high" deserves to know whether it rests on
+        # all four metrics or on the two that happened to load.
         stress_score = round(100 * total_stress / total_weight, 1)
+        declared_w = sum(m["weight"] for m in METRICS.values())
+        weight_coverage = round(total_weight / declared_w, 3) if declared_w else 0.0
+        missing_metrics = sorted(set(METRICS) - {c["metric"] for c in components}
+                                 if components and "metric" in components[0]
+                                 else set(METRICS) - {c.get("metric", c.get("label"))
+                                                      for c in components})
+        if weight_coverage < 1.0:
+            warnings.append(
+                f"Stress score computed on {weight_coverage:.0%} of declared "
+                f"metric weight — missing: {', '.join(missing_metrics)}. The "
+                f"remaining metrics were renormalized to fill the gap."
+            )
         components.sort(key=lambda c: c["stress"] * c["weight"], reverse=True)
 
         staleness = (today - newest).days if newest else 999
@@ -149,6 +166,10 @@ class SupplyChainIntelligenceEngine(Engine):
             "staleness_days": staleness,
             "direction_for_prices": "bullish" if stress_score >= 50 else "neutral",
             "metrics_scored": len(components),
+            "metrics_declared": len(METRICS),
+            "weight_coverage": weight_coverage,
+            "complete": weight_coverage >= 1.0,
+            "missing_metrics": missing_metrics,
             "components": components,
         }
         return data, evidence

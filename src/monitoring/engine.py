@@ -134,7 +134,48 @@ class MonitoringEngine(Engine):
             if fname == "wti_prices.csv":
                 series = series.pct_change().dropna()   # returns, not levels
             hist, latest = series.iloc[:-1], series.iloc[-1]
-            z = (latest - hist.mean()) / hist.std()
+
+            # A zero-variance history used to divide by zero here, producing
+            # z = nan — and `abs(nan) > ANOMALY_Z` is False, so NO alert fired.
+            # The detector was blind to the single most diagnostic failure a
+            # feed can have: a value frozen in place. Sixty-plus identical
+            # observations is not calm data, it is a stuck source, and it now
+            # raises an alert in its own right instead of a RuntimeWarning.
+            spread = float(hist.std())
+            if not spread or spread != spread:          # 0.0, nan
+                # A flat history has two very different meanings, and the old
+                # code collapsed both into nan:
+                #   latest == that same value  → the feed is FROZEN. Sixty-plus
+                #     identical observations is not calm data, it is a stuck
+                #     source, and nothing alerted on it at all.
+                #   latest != that value       → an infinitely large outlier,
+                #     which DID alert, via abs(inf) > ANOMALY_Z. Keep that.
+                if latest == hist.iloc[-1]:
+                    alerts.append({
+                        "tier": "high", "target": fname,
+                        "message": f"{col} has not changed across "
+                                   f"{len(hist)} observations (zero variance) "
+                                   f"— the source is probably frozen; verify "
+                                   f"it before engines consume it",
+                    })
+                else:
+                    alerts.append({
+                        "tier": "high", "target": fname,
+                        "message": f"latest {col} is an extreme outlier — it "
+                                   f"moved after {len(hist)} unchanging "
+                                   f"observations; verify the source before "
+                                   f"engines consume it",
+                    })
+                continue
+
+            z = (latest - hist.mean()) / spread
+            if z != z:                                  # nan from a bad latest
+                alerts.append({
+                    "tier": "high", "target": fname,
+                    "message": f"{col} anomaly score is undefined — the "
+                               f"latest value or its history is not numeric",
+                })
+                continue
             if abs(z) > ANOMALY_Z:
                 alerts.append({
                     "tier": "high", "target": fname,

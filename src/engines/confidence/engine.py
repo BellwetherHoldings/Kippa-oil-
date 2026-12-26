@@ -52,7 +52,26 @@ TIERS = (          # doc 008 classification table
 
 VOL_FLOOR = 0.15   # ≤15% annualized vol → full confidence
 VOL_CEIL = 0.60    # ≥60% → zero
-TARGET_COMPONENTS = 6   # geo, inventory, momentum, supply, sentiment, macro
+# DEFECT FIX. This was `TARGET_COMPONENTS = 6`, hand-written and commented
+# "geo, inventory, momentum, supply, sentiment, macro". chokepoint_capacity
+# was later added to the composite, making seven, and the constant never
+# followed. Coverage was therefore min(1.0, 7/6) = 1.0 — and losing an engine
+# gave 6/6 = 1.0, still a perfect score. The factor could not detect the loss
+# of an engine until TWO had gone, while carrying 20% of a confidence score
+# that gates position sizing.
+#
+# The expected set now comes from config/weights.json, which is where the
+# components are actually declared, so it cannot drift again. And coverage is
+# measured by WEIGHT rather than by count: losing inventory_surprise (26% of
+# the composite) is not the same event as losing price_momentum (8%), and a
+# headcount scores them identically.
+WEIGHTS_PATH = Path(__file__).resolve().parents[3] / "config" / "weights.json"
+
+
+def declared_weights() -> dict[str, float]:
+    """The components the platform expects, from the file that defines them."""
+    raw = json.loads(WEIGHTS_PATH.read_text())
+    return {k: float(v) for k, v in raw["weights"].items()}
 
 
 def _tier(score: float) -> str:
@@ -133,12 +152,37 @@ class ConfidenceEngine(Engine):
                             "detail": "no volatility data available"})
 
         # -- coverage -------------------------------------------------------------
-        coverage = min(1.0, len(components) / TARGET_COMPONENTS)
+        expected = declared_weights()
+        present = {c["component"] for c in components}
+        missing = sorted(set(expected) - present)
+        total_w = sum(expected.values())
+        present_w = sum(w for k, w in expected.items() if k in present)
+        coverage = (present_w / total_w) if total_w else 0.0
+        detail = (f"{len(present & set(expected))}/{len(expected)} declared "
+                  f"engines contributed, {coverage:.0%} of declared weight")
+        if missing:
+            detail += (" — MISSING: "
+                       + ", ".join(f"{m} ({expected[m]:.0%})" for m in missing))
+            warnings.append(
+                f"{len(missing)} declared component(s) absent from the "
+                f"composite, {1 - coverage:.0%} of its weight: "
+                + ", ".join(missing)
+            )
+        unexpected = sorted(present - set(expected))
+        if unexpected:
+            # Must never push coverage above 1.0: an extra input is not
+            # evidence that the expected ones arrived.
+            detail += " — not in weights.json: " + ", ".join(unexpected)
+            warnings.append(
+                f"Component(s) in the composite but not declared in "
+                f"weights.json: {', '.join(unexpected)}"
+            )
         factors.append({
             "factor": "coverage",
-            "score": round(coverage, 3),
-            "detail": f"{len(components)}/{TARGET_COMPONENTS} signal engines "
-                      f"contributed to the composite",
+            "score": round(min(1.0, coverage), 3),
+            "detail": detail,
+            "missing_components": missing,
+            "missing_weight_share": round(1 - coverage, 3),
         })
 
         confidence = round(100 * sum(

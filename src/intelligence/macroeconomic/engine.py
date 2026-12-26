@@ -207,10 +207,24 @@ class MacroeconomicIntelligenceEngine(Engine):
         if not components:
             raise ValueError("No macro indicators available.")
 
+        # Renormalized over the indicators that arrived. Unlike supply chain
+        # this engine has no floor at all — `if not components: raise` only
+        # catches the total blackout, so one indicator out of three would
+        # publish a confident macro_signal. Say what it rests on.
         total_w = sum(c["weight"] for c in components)
         macro_signal = round(
             sum(c["signal"] * c["weight"] for c in components) / total_w, 3
         )
+        declared_w = sum(i["weight"] for i in INDICATORS.values())
+        weight_coverage = round(total_w / declared_w, 3) if declared_w else 0.0
+        scored_keys = {c.get("indicator") for c in components}
+        missing_indicators = sorted(k for k in INDICATORS if k not in scored_keys)
+        if weight_coverage < 1.0:
+            warnings.append(
+                f"Macro signal computed on {weight_coverage:.0%} of declared "
+                f"indicator weight — missing: {', '.join(missing_indicators)}. "
+                f"The remaining indicators were renormalized to fill the gap."
+            )
 
         if macro_signal > 0.2:
             label = "tailwind"
@@ -227,6 +241,10 @@ class MacroeconomicIntelligenceEngine(Engine):
             "as_of": newest.isoformat() if newest else None,
             "staleness_days": staleness,
             "indicators_scored": len(components),
+            "indicators_declared": len(INDICATORS),
+            "weight_coverage": weight_coverage,
+            "complete": weight_coverage >= 1.0,
+            "missing_indicators": missing_indicators,
             "components": sorted(
                 components, key=lambda c: abs(c["signal"] * c["weight"]),
                 reverse=True,
