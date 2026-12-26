@@ -203,6 +203,7 @@ class GeopoliticalIntelligenceEngine(Engine):
                                                "no rubric inputs (legacy hand-set "
                                                "severity is not used)",
                                      "legacy_severity": ev.get("severity"),
+                                     "chokepoint": ev.get("chokepoint"),
                                      "instrument_notes": inst_notes})
                     continue
                 try:
@@ -212,12 +213,15 @@ class GeopoliticalIntelligenceEngine(Engine):
                     unscored.append({"id": ev["id"], "status": ev["status"],
                                      "reason": f"rubric invalid: {exc}",
                                      "legacy_severity": ev.get("severity"),
+                                     "chokepoint": ev.get("chokepoint"),
                                      "instrument_notes": inst_notes})
                     continue
                 if not r["scored"]:
                     unscored.append({"id": ev["id"], "status": ev["status"],
                                      "reason": r["reason"],
                                      "legacy_severity": ev.get("severity"),
+                                     "chokepoint": ev.get("chokepoint"),
+                                     "stale_as_of": r.get("as_of"),
                                      "instrument_notes": inst_notes})
                     continue
                 warnings.extend(inst_notes)
@@ -364,9 +368,44 @@ class GeopoliticalIntelligenceEngine(Engine):
             if c["chokepoint"] and c["status"] == "active"
         })
 
+        # DEFECT FIX: an event the rubric cannot score contributes nothing to
+        # risk_score, which makes "we could not measure this" render exactly
+        # like "this is not happening". A severity-10 chokepoint closure whose
+        # evidence aged out by a single day used to leave the board reading
+        # 5.6/100 LOW, chokepoints_disrupted [], share_at_risk 0%. The score
+        # itself is left alone (changing the gate would silently re-rate every
+        # historical run); what changes is that the unmeasured exposure is now
+        # reported beside it and cannot be mistaken for safety.
+        unmeasured_chokepoints = sorted({
+            u["chokepoint"] for u in unscored
+            if u.get("chokepoint") and u["status"] == "active"
+        })
+        unmeasured_share = round(
+            sum(CHOKEPOINT_FLOW_SHARE.get(c, 0.0) for c in unmeasured_chokepoints), 2
+        )
+        unmeasured_severity_max = max(
+            (u["legacy_severity"] for u in unscored
+             if isinstance(u.get("legacy_severity"), (int, float))),
+            default=None,
+        )
+        measurement_complete = not unscored
+
         data = {
             "risk_score": risk_score,
             "risk_level": _risk_level(risk_score),
+            # False whenever any active/monitoring event could not be scored.
+            # Downstream MUST NOT read risk_score as a complete picture when
+            # this is False.
+            "measurement_complete": measurement_complete,
+            "unmeasured_event_count": len(unscored),
+            "unmeasured_chokepoints": unmeasured_chokepoints,
+            "unmeasured_seaborne_trade_share": unmeasured_share,
+            "unmeasured_severity_max": unmeasured_severity_max,
+            "risk_level_qualified": (
+                _risk_level(risk_score) if measurement_complete else
+                f"{_risk_level(risk_score)} as scored — "
+                f"{len(unscored)} event(s) could not be measured"
+            ),
             # as_of is the EVIDENCE date: the newest last_update among the
             # scored events. It used to be the run date, which made a 98-day
             # old registry look fresh in every downstream as_of column.
@@ -386,7 +425,14 @@ class GeopoliticalIntelligenceEngine(Engine):
             # chokepoint observations; None for entries that predate the
             # source_refs schema.
             "newest_sourced": strait_status.newest_sourced(registry),
-            "direction_for_prices": "bullish" if risk_score >= 40 else "neutral",
+            "direction_for_prices": (
+                "bullish" if risk_score >= 40
+                else "unknown" if (
+                    unmeasured_chokepoints
+                    or (unmeasured_severity_max or 0) >= 7
+                )
+                else "neutral"
+            ),
             "active_events": sum(1 for c in contributions if c["status"] == "active"),
             "monitoring_events": sum(1 for c in contributions if c["status"] == "monitoring"),
             "chokepoints_disrupted": affected,
@@ -416,6 +462,22 @@ def main() -> None:
     print(f"  Price bias:   {d['direction_for_prices']}")
     print(f"  Chokepoints disrupted: {', '.join(d['chokepoints_disrupted']) or 'none'}")
     print(f"  Seaborne trade share at risk: {d['seaborne_trade_share_at_risk']:.0%}")
+
+    # "Could not measure" must never read as "nothing happening".
+    if not d.get("measurement_complete", True):
+        print()
+        print(f"  !! MEASUREMENT INCOMPLETE — {d['unmeasured_event_count']} "
+              f"active/monitoring event(s) could not be scored and contribute 0.")
+        if d.get("unmeasured_chokepoints"):
+            print(f"     Chokepoints NOT measured: "
+                  f"{', '.join(d['unmeasured_chokepoints'])}")
+            print(f"     Their share of seaborne oil trade: "
+                  f"{d['unmeasured_seaborne_trade_share']:.0%} "
+                  f"(this is unmeasured exposure, NOT measured safety)")
+        if d.get("unmeasured_severity_max") is not None:
+            print(f"     Highest hand-set severity among them: "
+                  f"{d['unmeasured_severity_max']}/10")
+        print(f"     Read the score as: {d['risk_level_qualified']}")
     for cp, r in (d.get("realized_impact") or {}).items():
         print(f"\n  Realized conditions — {cp}:")
         print(f"    capacity {r['capacity_percent']}% ({r['status_label']}, "
