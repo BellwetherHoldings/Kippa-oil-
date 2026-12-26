@@ -34,6 +34,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from src.api import layers as layer_pkg  # noqa: E402
+from src.api import views as view_pkg  # noqa: E402
 
 DATA_DIR = _REPO_ROOT / "data"
 PAGE = Path(__file__).resolve().parent / "terminal.html"
@@ -438,6 +439,53 @@ def layer_data(key: str) -> JSONResponse:
                 }
             )
     return JSONResponse({"error": f"No layer named '{key}'."}, status_code=404)
+
+
+@app.get("/api/views")
+def list_views() -> JSONResponse:
+    """The domain nav. Auto-discovered, so adding a domain is a file."""
+    return JSONResponse(
+        {
+            "views": [v.describe() for v in view_pkg.discover()],
+            "import_errors": [
+                {"module": name, "error": err}
+                for name, err in view_pkg.import_errors.items()
+            ],
+        }
+    )
+
+
+@app.get("/api/views/{key}")
+def view_detail(key: str) -> JSONResponse:
+    view = view_pkg.get(key)
+    if view is None:
+        return JSONResponse({"error": f"No view named '{key}'."}, status_code=404)
+    d = view.safe_detail()
+    return JSONResponse(
+        {
+            **view.describe(),
+            "as_of": d.as_of,
+            "age_days": d.age_days(),
+            "health": d.health,
+            "message": d.message,
+            "headline": d.headline,
+            "headline_label": d.headline_label,
+            "level": d.level,
+            "summary": d.summary,
+            "notes": d.notes,
+            "markers": d.markers,
+            "series": d.series,
+            "series_label": d.series_label,
+            "metrics": [
+                {
+                    "label": m.label, "value": m.value, "as_of": m.as_of,
+                    "units": m.units, "context": m.context, "tone": m.tone,
+                    "extreme": m.extreme,
+                }
+                for m in d.metrics
+            ],
+        }
+    )
 
 
 @app.get("/api/health")

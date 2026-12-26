@@ -131,6 +131,20 @@
     .grid{grid-template-columns:1fr}
   }
   @media print{ header{position:static} button{display:none} }
+
+#domainNav{display:flex;flex-wrap:wrap;gap:.4rem;padding:.6rem 1rem;
+  border-bottom:1px solid var(--line);background:var(--bg)}
+#domainNav button{font-size:1em;padding:.45rem .8rem}
+#domainNav button[aria-current="true"]{outline:3px solid var(--fg);
+  outline-offset:1px;font-weight:700}
+.mrow{border-top:1px solid var(--line);padding:.6rem 0}
+.mrow:first-child{border-top:0}
+.mrow .mh{display:flex;flex-wrap:wrap;gap:.5rem;align-items:baseline}
+.mrow .mv{font-size:1.35em;font-weight:700;font-variant-numeric:tabular-nums}
+.mrow .mx{font-weight:700}
+.notebox{border:1px solid var(--line);border-left-width:5px;padding:.6rem .8rem;
+  margin:.5rem 0;border-radius:4px}
+.notebox.warnb{border-left-color:var(--warn)}
 </style>
 </head>
 <body>
@@ -146,8 +160,16 @@
   <button id="themeBtn" aria-label="Switch light or dark">Theme</button>
 </header>
 
+<nav id="domainNav" aria-label="Choose a domain to open"></nav>
+
 <main id="main">
   <div id="alerts" role="region" aria-label="Data integrity warnings"></div>
+
+  <section id="domain" role="region" aria-live="polite"
+           aria-labelledby="h-domain">
+    <h2 id="h-domain">Overall picture</h2>
+    <div id="domainBody"><p class="sub">Loading…</p></div>
+  </section>
 
   <h2 id="h-signal">The signal, and whether it has ever worked</h2>
   <div id="edge" class="banner alert"></div>
@@ -187,7 +209,7 @@
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS="kippa.terminal.v1";
-const prefs=Object.assign({size:"normal",theme:"",off:[],lastPanel:""},load());
+const prefs=Object.assign({size:"normal",theme:"",off:[],lastPanel:"",domain:"overall"},load());
 function load(){try{return JSON.parse(localStorage.getItem(LS))||{}}catch(e){return{}}}
 function save(){try{localStorage.setItem(LS,JSON.stringify(prefs))}catch(e){}}
 function say(m){$("#live").textContent=m}
@@ -230,6 +252,72 @@ let BOARD=null, LAYERS=[];
 async function getJSON(u){const r=await fetch(u,{cache:"no-store"});
   if(!r.ok) throw new Error(u+" → "+r.status); return r.json();}
 
+let VIEWS=[];
+
+function renderDomainNav(){
+  const host=$("#domainNav");
+  host.innerHTML=VIEWS.map(v=>
+    '<button data-view="'+esc(v.key)+'" aria-current="'+
+    (v.key===prefs.domain?"true":"false")+'" title="'+esc(v.subtitle||"")+'">'+
+    esc(v.title)+'</button>').join("");
+  host.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+    prefs.domain=b.dataset.view; save(); renderDomainNav(); openDomain();
+  }));
+}
+
+function mline(m){
+  // Never colour alone: every tone carries a word next to it.
+  const sym={good:"▼",bad:"▲",warn:"◆",neutral:"■"}[m.tone]||"■";
+  const cls={good:"good",bad:"bad",warn:"warnc",neutral:"flatc"}[m.tone]||"flatc";
+  const val=(m.value===null||m.value===undefined)
+    ? '<span class="mv flatc">no data</span>'
+    : '<span class="mv '+cls+'"><span aria-hidden="true">'+sym+'</span> '+
+      esc(fmt(m.value))+(m.units?" "+esc(m.units):"")+'</span>';
+  return '<div class="mrow"><div class="mh"><strong>'+esc(m.label)+'</strong>'+val+
+    (m.as_of?'<span class="stamp">measured '+esc(String(m.as_of).slice(0,10))+'</span>':
+      '<span class="stamp">no date</span>')+'</div>'+
+    (m.extreme?'<p class="sub mx">'+esc(m.extreme)+'</p>':"")+
+    (m.context?'<p class="sub">'+esc(m.context)+'</p>':"")+'</div>';
+}
+
+async function openDomain(){
+  const key=prefs.domain||"overall", body=$("#domainBody");
+  const meta=VIEWS.find(v=>v.key===key);
+  $("#h-domain").textContent=meta?meta.title:"Overall picture";
+  body.innerHTML='<p class="sub">Loading…</p>';
+  let d;
+  try{ d=await getJSON("/api/views/"+encodeURIComponent(key)); }
+  catch(e){
+    body.innerHTML='<div class="card"><h3>This domain could not load</h3>'+
+      '<p class="sub">'+esc(e.message)+'</p>'+
+      '<p class="sub">The rest of the screen is unaffected.</p></div>';
+    return;
+  }
+  if(d.health==="failed"){
+    body.innerHTML='<div class="notebox warnb"><strong>⚠ Not available.</strong> '+
+      esc(d.message||"This view returned no usable data.")+'</div>';
+    return;
+  }
+  const stale=d.health==="stale"
+    ? '<div class="notebox warnb"><strong>⚠ Old data.</strong> '+esc(d.message)+'</div>' : "";
+  const head=(d.headline!==""&&d.headline!==null&&d.headline!==undefined)
+    ? '<p class="mv" style="font-size:2em">'+esc(fmt(d.headline))+'</p>'+
+      '<p class="sub">'+esc(d.headline_label||"")+
+      (d.level?" — <strong>"+esc(d.level)+"</strong>":"")+'</p>' : "";
+  const dated='<p class="stamp">Data dated '+esc(String(d.as_of||"unknown").slice(0,10))+
+    (d.age_days!==null&&d.age_days!==undefined?" ("+d.age_days+" days ago)":"")+
+    ' · source doc '+esc(d.doc||"—")+' · from '+esc(d.artifact||"—")+'.json</p>';
+  const notes=(d.notes||[]).map(n=>{
+    const loud=/INCOMPLETE|CROWDED|NOT BACKTESTABLE|EDGE VERDICT|NO HISTORY|not measured|no spare/i.test(n);
+    return '<div class="notebox'+(loud?" warnb":"")+'">'+(loud?'<span aria-hidden="true">⚠</span> ':"")+esc(n)+'</div>';
+  }).join("");
+  body.innerHTML='<div class="card">'+head+dated+
+    (d.summary?'<p>'+esc(d.summary)+'</p>':"")+stale+
+    (d.help?'<p class="sub"><strong>What this means:</strong> '+esc(d.help)+'</p>':"")+
+    '</div>'+notes+
+    ((d.metrics||[]).length?'<div class="card">'+d.metrics.map(mline).join("")+'</div>':"");
+}
+
 async function refresh(){
   say("Refreshing.");
   $("#stamp").textContent="refreshing…";
@@ -243,6 +331,9 @@ async function refresh(){
       '<p>'+esc(e.message)+'</p><p>Is the server still running? Close the window and run the '+
       'starter again.</p></div>';
   }
+  try{ VIEWS=(await getJSON("/api/views")).views; renderDomainNav(); await openDomain(); }
+  catch(e){ $("#domainBody").innerHTML='<div class="card"><h3>Domains unavailable</h3>'+
+    '<p class="sub">'+esc(e.message)+'</p></div>'; }
   try{ LAYERS=(await getJSON("/api/layers")).layers; await renderLayers(); }
   catch(e){ $("#layerPanels").innerHTML='<div class="card"><h3>Layers</h3>'+
     '<p class="sub">Could not list layers: '+esc(e.message)+'</p></div>'; }
