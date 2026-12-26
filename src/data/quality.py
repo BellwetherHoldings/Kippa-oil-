@@ -191,12 +191,42 @@ class DataQualityEngine(Engine):
             if score < 80:
                 warnings.append(f"{fname} quality {score}/100: {issues}")
 
+        # DEFECT FIX: absent datasets used to be dropped from this average,
+        # so a missing file made quality look BETTER. With four files at ~100
+        # and feature_panel.csv absent, the headline read 99.2 while the mean
+        # across all five was 79.4; had four gone missing it would have read
+        # 100.0 on one surviving file. A metric that improves as you lose data
+        # is worse than no metric, and this one sits on invariant 1, "data
+        # quality comes before analysis".
+        #
+        # The present-only mean is kept, because "how good is the data we
+        # have" is a real question — it is just not the headline. The headline
+        # now counts a missing dataset as the zero it is.
         scored = [d for d in datasets if d.get("present")]
-        overall = round(sum(d["quality_score"] for d in scored)
-                        / len(scored), 1) if scored else 0.0
+        missing = [d for d in datasets if not d.get("present")]
+        quality_of_present = round(
+            sum(d["quality_score"] for d in scored) / len(scored), 1
+        ) if scored else 0.0
+        overall = round(
+            sum(d["quality_score"] for d in datasets) / len(datasets), 1
+        ) if datasets else 0.0
+
+        if missing:
+            warnings.append(
+                f"{len(missing)} of {len(datasets)} dataset(s) ABSENT and "
+                f"counted as zero: "
+                + ", ".join(d.get("dataset", "?") for d in missing)
+                + f". Quality across the datasets that DO exist is "
+                  f"{quality_of_present}/100; the headline is {overall}/100."
+            )
 
         data = {
             "overall_quality": overall,
+            "quality_of_present_datasets": quality_of_present,
+            "datasets_total": len(datasets),
+            "datasets_present": len(scored),
+            "datasets_missing": [d.get("dataset", "?") for d in missing],
+            "complete": not missing,
             "as_of": now.isoformat(timespec="seconds"),
             "datasets": datasets,
             "dimension_weights": DIMENSION_WEIGHTS,
