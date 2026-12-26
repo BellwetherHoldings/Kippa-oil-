@@ -43,6 +43,14 @@ REQUIRED_DIRS = [
 
 ROOT_FILE_ALLOWLIST = {
     "CLAUDE.md", "README.md", ".gitignore", "requirements.txt", ".env",
+    # The terminal's double-click starters. These are at the repo root
+    # BY REQUIREMENT, not by oversight: the user cannot use a terminal, so
+    # the launcher has to be the first thing visible on opening the folder.
+    # CLAUDE.md's directory map predates the terminal and has no location for
+    # an end-user launcher. Widening the allowlist is the honest resolution;
+    # burying them in a subdirectory to satisfy the check would break the one
+    # thing they exist to do.
+    "Start-Kippa-Mac.command", "Start-Kippa-Windows.bat",
 }
 
 

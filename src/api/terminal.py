@@ -151,6 +151,7 @@ def board() -> JSONResponse:
             "Read the warning below it: events the rubric could not score "
             "count as zero, which can make this look calmer than it is.",
             caveat=_geo_caveat(geo),
+            note=_geo_note(geo),
         ),
     ]
 
@@ -165,7 +166,8 @@ def board() -> JSONResponse:
     )
 
 
-def _panel(key, title, artifact, value, sub, help_text, caveat=None) -> dict[str, Any]:
+def _panel(key, title, artifact, value, sub, help_text, caveat=None,
+           note=None) -> dict[str, Any]:
     stamp = _stamp(artifact)
     age = _age_days(stamp)
     return {
@@ -180,26 +182,75 @@ def _panel(key, title, artifact, value, sub, help_text, caveat=None) -> dict[str
         # When set, the headline number understates reality and the UI must
         # not render it as reassuring. Honesty beats a tidy green panel.
         "caveat": caveat,
+        # Neutral scope/context. Never changes the panel's tone — unlike
+        # caveat, a note does not mean the number is wrong.
+        "note": note,
     }
 
 
+# A panel must warn when a number is understated and stay quiet when it is
+# not. Keying the warning off len(unscored_events) failed that: five events
+# are excluded from this score ON PURPOSE (LNG rather than crude, a
+# diplomatic catalyst, a direction the registry records as ambiguous), and
+# flagging those as "understated" lights the warning permanently, which
+# teaches the reader to skip it. The engine now separates a genuine failure
+# to measure from a deliberate exclusion; the panel follows that split.
+
 def _geo_sub(geo: dict | None) -> str:
     level = _field(geo, "risk_level") or "—"
-    unscored = _field(geo, "unscored_events") or []
-    if unscored:
-        return f"{level} as scored · {len(unscored)} event(s) not counted"
+    failed = _field(geo, "unmeasured_event_count") or 0
+    if failed:
+        return f"{level} as scored · {failed} event(s) could not be measured"
+    excluded = _field(geo, "excluded_by_design_count") or 0
+    if excluded:
+        return f"{level} · {excluded} event(s) out of scope by design"
     return str(level)
 
 
 def _geo_caveat(geo: dict | None) -> str | None:
-    unscored = _field(geo, "unscored_events") or []
-    if not unscored:
+    """Only a real measurement failure earns the amber treatment."""
+    if _field(geo, "measurement_complete") is False:
+        failed = _field(geo, "unmeasured_event_count") or 0
+        share = _field(geo, "unmeasured_seaborne_trade_share")
+        worst = _field(geo, "unmeasured_severity_max")
+        bits = [
+            f"This number is understated. {failed} active or monitored "
+            f"event(s) scored zero because the rubric could not read them."
+        ]
+        if share:
+            bits.append(
+                f"Chokepoints carrying {share:.0%} of seaborne oil trade are "
+                f"NOT being measured — that is unmeasured exposure, not "
+                f"measured safety."
+            )
+        if worst is not None:
+            bits.append(f"The worst of them is hand-rated {worst}/10.")
+        bits.append("Treat it as 'not measured', not 'all clear'.")
+        return " ".join(bits)
+
+    return None
+
+
+def _geo_note(geo: dict | None) -> str | None:
+    """Measured, but some events sit outside the rubric on purpose.
+
+    Worth stating plainly; NOT worth the amber treatment. A caveat means the
+    number is wrong; a note means the number is right and here is its scope.
+    Routing this through `caveat` would have painted a fully measured panel
+    as understated.
+    """
+    if _field(geo, "measurement_complete") is False:
+        return None                      # the caveat is already carrying it
+    excluded = _field(geo, "excluded_by_design") or []
+    if not excluded:
         return None
+    names = ", ".join(e["id"] for e in excluded[:3])
+    more = f" and {len(excluded) - 3} more" if len(excluded) > 3 else ""
     return (
-        f"This number is understated. {len(unscored)} active or monitored "
-        f"event(s) scored zero because the rubric could not read them — "
-        f"including any closed chokepoint whose evidence has aged out. "
-        f"Treat it as 'not measured', not 'all clear'."
+        f"Not a gap: {len(excluded)} event(s) sit outside this score by "
+        f"design ({names}{more}) — gas rather than crude, diplomacy, or a "
+        f"direction the registry records as ambiguous. Every crude chokepoint "
+        f"on this score is measured."
     )
 
 

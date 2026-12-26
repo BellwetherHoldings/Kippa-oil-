@@ -250,3 +250,68 @@ def test_page_meets_the_accessibility_floor():
     assert "skip" in page, "no skip-to-content link"
     # direction must never be colour alone: symbols ride along
     assert "▲" in page and "▼" in page
+
+
+# ---------------------------------------------------------------------------
+# The geo panel must warn when the number is understated and stay quiet when
+# it is not. Keying the warning off len(unscored_events) failed that: events
+# excluded from the score ON PURPOSE lit the alarm permanently, and an alarm
+# that never clears teaches the reader to skip it.
+# ---------------------------------------------------------------------------
+
+def _geo(**over):
+    base = {"measurement_complete": True, "unmeasured_event_count": 0,
+            "unmeasured_seaborne_trade_share": 0, "unmeasured_severity_max": None,
+            "excluded_by_design_count": 0, "excluded_by_design": [],
+            "risk_level": "elevated", "unscored_events": []}
+    base.update(over)
+    return {"data": base}
+
+
+def test_measurement_failure_raises_the_alarm():
+    from src.api import terminal as tm
+    geo = _geo(measurement_complete=False, unmeasured_event_count=2,
+               unmeasured_seaborne_trade_share=0.34, unmeasured_severity_max=10,
+               unscored_events=[{"id": "a"}, {"id": "b"}])
+    caveat = tm._geo_caveat(geo)
+    assert caveat and "understated" in caveat
+    assert "34%" in caveat, "unmeasured chokepoint exposure must be stated"
+    assert "not measured" in caveat and "all clear" not in caveat.split("not 'all clear'")[0]
+    assert tm._geo_note(geo) is None, "the caveat already carries it"
+    assert "could not be measured" in tm._geo_sub(geo)
+
+
+def test_deliberate_exclusions_do_not_raise_the_alarm():
+    """A fully measured panel must not be painted as understated."""
+    from src.api import terminal as tm
+    geo = _geo(excluded_by_design_count=5,
+               excluded_by_design=[{"id": f"e{i}", "reason": "out of scope"}
+                                   for i in range(5)],
+               unscored_events=[{"id": f"e{i}"} for i in range(5)])
+    assert tm._geo_caveat(geo) is None, (
+        "events excluded by design are not a measurement failure and must not "
+        "trigger the understated treatment"
+    )
+    note = tm._geo_note(geo)
+    assert note and "Not a gap" in note
+    assert "out of scope by design" in tm._geo_sub(geo)
+
+
+def test_a_clean_board_says_nothing_extra():
+    from src.api import terminal as tm
+    geo = _geo()
+    assert tm._geo_caveat(geo) is None
+    assert tm._geo_note(geo) is None
+    assert tm._geo_sub(geo) == "elevated"
+
+
+def test_note_never_changes_panel_tone_in_the_page():
+    """caveat gets the amber border; note must not."""
+    page = (Path(__file__).resolve().parents[1] / "src" / "api"
+            / "terminal.html").read_text()
+    assert 'p.caveat?' in page and 'border-color:var(--warn)' in page
+    note_block = page.split("p.note?")[1][:160]
+    assert "var(--warn)" not in note_block, (
+        "a neutral scope note must not borrow the warning colour"
+    )
+    assert "Scope:" in note_block

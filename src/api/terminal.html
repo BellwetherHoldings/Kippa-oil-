@@ -298,7 +298,9 @@ function renderPanels(){
         (t.word?'<div class="sub '+t.cls+'"><span class="mark">'+esc(t.word)+'</span></div>':"")+
         (p.sub?'<div class="sub">'+esc(p.sub)+'</div>':"")+
         (p.caveat?'<div class="help" style="border-style:solid;border-color:var(--warn)">'+
-          '<span aria-hidden="true">⚠</span> '+esc(p.caveat)+'</div>':"");
+          '<span aria-hidden="true">⚠</span> '+esc(p.caveat)+'</div>':"")+
+        (p.note?'<div class="help" style="border-style:solid">'+
+          '<strong>Scope:</strong> '+esc(p.note)+'</div>':"");
     return '<div class="card" role="listitem" data-key="'+esc(p.key)+'" tabindex="0" '+
       'aria-label="'+esc(p.title+": "+fmt(p.value)+" "+(t.word||"")+", "+ageWord(p.age_days))+'">'+
       '<button class="helpbtn" aria-expanded="false" aria-label="What does '+esc(p.title)+
