@@ -280,6 +280,51 @@ function mline(m){
     (m.context?'<p class="sub">'+esc(m.context)+'</p>':"")+'</div>';
 }
 
+function svgSeries(d){
+  const pts=d.series||[];
+  if(pts.length<2) return "";
+  const W=900,H=240,PL=64,PR=14,PT=14,PB=26;
+  const vals=pts.map(p=>p.value);
+  let lo=Math.min(...vals), hi=Math.max(...vals);
+  if(lo===hi){lo-=1;hi+=1;}
+  const pad=(hi-lo)*0.08; lo-=pad; hi+=pad;
+  if(lo>0) lo=0; if(hi<0) hi=0;            // keep zero in frame: sign matters
+  const X=i=>PL+(W-PL-PR)*(i/(pts.length-1));
+  const Y=v=>PT+(H-PT-PB)*(1-(v-lo)/(hi-lo));
+  const line=pts.map((p,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(p.value).toFixed(1)).join(" ");
+  const idx={}; pts.forEach((p,i)=>idx[p.date]=i);
+  const marks=(d.markers||[]).filter(m=>idx[m.date]!==undefined).map(m=>{
+    const x=X(idx[m.date]).toFixed(1);
+    return '<line x1="'+x+'" y1="'+PT+'" x2="'+x+'" y2="'+(H-PB)+
+      '" stroke="var(--warn)" stroke-width="2" stroke-dasharray="3 3"></line>';
+  }).join("");
+  const zeroY=Y(0).toFixed(1);
+  const first=pts[0], last=pts[pts.length-1];
+  const desc=pts.length+" weekly readings from "+first.date+" to "+last.date+
+    ". Latest "+fmt(last.value)+". Lowest "+fmt(Math.min(...vals))+
+    ", highest "+fmt(Math.max(...vals))+". "+(d.markers||[]).length+
+    " week(s) marked as already crowded at the time.";
+  return '<div class="chartwrap" style="margin-top:.8rem">'+
+    '<p class="stamp">'+esc(d.series_label||"History")+'</p>'+
+    '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" '+
+    'aria-label="'+esc(desc)+'" preserveAspectRatio="none">'+
+    marks+
+    '<line x1="'+PL+'" y1="'+zeroY+'" x2="'+(W-PR)+'" y2="'+zeroY+
+      '" stroke="var(--line)" stroke-width="2"></line>'+
+    '<path d="'+line+'" fill="none" stroke="var(--fg)" stroke-width="2.5"></path>'+
+    '<text x="4" y="'+(PT+10)+'" font-size="15" fill="currentColor">'+esc(fmt(hi))+'</text>'+
+    '<text x="4" y="'+zeroY+'" font-size="15" fill="currentColor">0</text>'+
+    '<text x="4" y="'+(H-PB)+'" font-size="15" fill="currentColor">'+esc(fmt(lo))+'</text>'+
+    '<text x="'+PL+'" y="'+(H-6)+'" font-size="15" fill="currentColor">'+esc(first.date)+'</text>'+
+    '<text x="'+(W-PR)+'" y="'+(H-6)+'" font-size="15" text-anchor="end" '+
+      'fill="currentColor">'+esc(last.date)+'</text>'+
+    '</svg>'+
+    '<p class="sub">'+esc(desc)+'</p>'+
+    ((d.markers||[]).length?'<p class="sub"><span aria-hidden="true">⚠</span> '+
+      'Dashed lines mark weeks that were already crowded on their own date.</p>':"")+
+    '</div>';
+}
+
 async function openDomain(){
   const key=prefs.domain||"overall", body=$("#domainBody");
   const meta=VIEWS.find(v=>v.key===key);
@@ -314,6 +359,7 @@ async function openDomain(){
   body.innerHTML='<div class="card">'+head+dated+
     (d.summary?'<p>'+esc(d.summary)+'</p>':"")+stale+
     (d.help?'<p class="sub"><strong>What this means:</strong> '+esc(d.help)+'</p>':"")+
+    svgSeries(d)+
     '</div>'+notes+
     ((d.metrics||[]).length?'<div class="card">'+d.metrics.map(mline).join("")+'</div>':"");
 }

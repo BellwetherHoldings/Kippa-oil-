@@ -28,6 +28,13 @@ import pandas as pd
 import requests
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
+# The scored history was being computed and thrown away: the engine held 156
+# weekly reports, published only the latest reading, and every downstream
+# consumer was left with a single point. Persisting it here costs nothing and
+# is what lets a view draw an actual trend instead of a note apologising for
+# its absence. The signal itself is untouched — this only writes down what
+# score_positioning already computed.
+HISTORY_CSV = _REPO_ROOT / "data" / "cftc_positioning.csv"
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
@@ -115,6 +122,34 @@ def clean_history(df: pd.DataFrame) -> pd.DataFrame:
             .tail(HISTORY_WEEKS))
 
 
+def _write_history(df: pd.DataFrame) -> int | None:
+    """Persist the weekly series. Returns rows written, or None on failure.
+
+    Only columns that were actually measured or directly derived from them.
+    No z-score column: a stored z would be computed against this window's own
+    mean and standard deviation, so every historical row would carry a number
+    that could not have been known on its own date. That is the same
+    lookahead that makes a backtest lie, and it has no place in a file other
+    code will read as history.
+    """
+    try:
+        out = df[["date", "net_noncomm", "net_pct_oi", "open_interest_all",
+                  "noncomm_positions_long_all", "noncomm_positions_short_all"]].copy()
+        out["date"] = out["date"].dt.date
+        out = out.rename(columns={
+            "net_noncomm": "net_noncommercial_contracts",
+            "net_pct_oi": "net_pct_open_interest",
+            "open_interest_all": "open_interest",
+            "noncomm_positions_long_all": "noncommercial_long",
+            "noncomm_positions_short_all": "noncommercial_short",
+        })
+        HISTORY_CSV.parent.mkdir(parents=True, exist_ok=True)
+        out.to_csv(HISTORY_CSV, index=False)
+        return len(out)
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
 def score_positioning(df: pd.DataFrame) -> dict[str, Any]:
     """Pure scoring step: net non-commercial length as a share of OI,
     z-scored over the history window, mapped to [-1, +1]."""
@@ -172,6 +207,15 @@ class MarketSentimentEngine(Engine):
         else:
             label = "neutral"
 
+        history_written = _write_history(df)
+        if history_written is None:
+            warnings.append(
+                "Could not write the positioning history to "
+                f"{HISTORY_CSV.name}; the latest reading is still published, "
+                "but any view of the trend will show no series rather than a "
+                "guessed one."
+            )
+
         data = {
             "sentiment_signal": round(signal, 3),
             "sentiment_label": label,
@@ -185,6 +229,13 @@ class MarketSentimentEngine(Engine):
             "weeks_of_history": len(df),
             "source": source,
             "source_url": COT_URL if source == "socrata" else ANNUAL_URL,
+            # Where the full weekly series was written, so a consumer does not
+            # have to re-fetch CFTC to draw a trend.
+            "history_csv": str(HISTORY_CSV.relative_to(_REPO_ROOT))
+                           if history_written else None,
+            "history_rows": history_written,
+            "history_from": (df["date"].iloc[0].date().isoformat()
+                             if len(df) else None),
         }
         evidence = [
             f"CFTC Commitments of Traders (legacy futures-only), NYMEX WTI "

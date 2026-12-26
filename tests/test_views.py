@@ -167,18 +167,71 @@ def test_views_never_serve_a_secret():
 
 # -------------------------------------------------------- domain specifics
 
-def test_positioning_refuses_to_invent_a_history_it_does_not_have():
-    """The engine holds 156 weeks but publishes one. A chart from one point
-    would be a fabrication, so the view must say so instead of drawing it."""
+def test_positioning_draws_real_history_or_says_it_has_none():
+    """The engine now persists its 156 weekly reports. Either the series is
+    real and dated, or the view says the file is missing — never a line
+    inferred from a single point."""
     d = view_pkg.get("positioning").safe_detail()
     if d.health == "failed":
         pytest.skip("market_sentiment not published")
-    assert not d.series, "positioning must not synthesise a trend line"
-    assert any("NO HISTORY" in n for n in d.notes)
-    assert any("resting stop" in n or "not a live view" in n.lower() or
-               "does not tell you orders are coming" in n for n in d.notes), (
-        "must state that it cannot see stops or large orders"
+    if d.series:
+        assert len(d.series) >= 52, "too few points to call a trend"
+        assert d.series_label, "a drawn series must say what it is"
+        for pt in d.series:
+            assert pt["date"] and pt["value"] is not None
+        dates = [p["date"] for p in d.series]
+        assert dates == sorted(dates), "series must be in date order"
+        assert len(dates) == len(set(dates)), "duplicate weeks in the series"
+    else:
+        assert any("NO SERIES" in n for n in d.notes), (
+            "with no file the view must say so, not draw a guess"
+        )
+
+
+def test_positioning_markers_are_point_in_time_not_hindsight():
+    """A marker must mean 'this was already extreme then', not 'this looks
+    extreme now that we know the whole window'."""
+    d = view_pkg.get("positioning").safe_detail()
+    if not d.series:
+        pytest.skip("no positioning history in this checkout")
+    dates = {p["date"] for p in d.series}
+    for m in d.markers:
+        assert m["date"] in dates, "a marker must sit on a real observation"
+        assert "z " in m["label"], "a marker must show the reading that earned it"
+    # the first TRAILING_WEEKS observations cannot be scored: nothing precedes
+    # them. If any marker lands there, the window is reaching into the future.
+    from src.api.views.positioning import TRAILING_WEEKS
+    early = {p["date"] for p in d.series[:TRAILING_WEEKS]}
+    assert not (early & {m["date"] for m in d.markers}), (
+        "a marker inside the first trailing window means the z was computed "
+        "with data from after the point it describes"
     )
+
+
+def test_positioning_still_states_what_it_cannot_see():
+    """Having a trend line must not quietly imply it can see order flow."""
+    d = view_pkg.get("positioning").safe_detail()
+    if d.health == "failed":
+        pytest.skip("market_sentiment not published")
+    assert any("resting stop" in n or "does not tell you orders are coming" in n
+               for n in d.notes), (
+        "must still state that it cannot see stops or large orders"
+    )
+
+
+def test_published_history_stores_no_z_score():
+    """A stored z would be computed against the whole window, so every row
+    would carry a number unknowable on its own date. Keep it out of the file."""
+    path = ROOT / "data" / "cftc_positioning.csv"
+    if not path.exists():
+        pytest.skip("history not generated in this checkout")
+    header = path.read_text().splitlines()[0].lower()
+    for banned in ("z_score", "zscore", "_z", "signal", "percentile"):
+        assert banned not in header, (
+            f"'{banned}' in the history header: a derived score stored per row "
+            f"invites exactly the lookahead this file exists to avoid"
+        )
+    assert "date" in header and "net_noncommercial_contracts" in header
 
 
 def test_geopolitical_view_surfaces_unmeasured_exposure():
