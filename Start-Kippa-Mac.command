@@ -45,6 +45,8 @@ if [ ! -f .env ]; then
 fi
 
 echo "Opening your browser. Keep THIS window open while you use the screen."
+echo "It pulls fresh data by itself every 30 minutes, so you can leave it open."
+echo "The top of the screen always says when the data was last refreshed."
 echo "Close this window (or press Control-C) to stop it."
 echo
 exec "$PY" src/cli/oil.py terminal serve

@@ -145,6 +145,18 @@
 .notebox{border:1px solid var(--line);border-left-width:5px;padding:.6rem .8rem;
   margin:.5rem 0;border-radius:4px}
 .notebox.warnb{border-left-color:var(--warn)}
+
+body[data-only-domain] #domainNav,
+body[data-only-domain] #h-signal,
+body[data-only-domain] #edge,
+body[data-only-domain] #panels,
+body[data-only-domain] #h-chart,
+body[data-only-domain] .chartwrap.main,
+body[data-only-domain] #h-layers,
+body[data-only-domain] #layerPanels,
+body[data-only-domain] #layersBtn{display:none}
+#autorun.bad{color:var(--bad);font-weight:700}
+#autorun.warnc{color:var(--warn);font-weight:700}
 </style>
 </head>
 <body>
@@ -153,6 +165,7 @@
 <header>
   <h1>Kippa Terminal</h1>
   <span class="stamp" id="stamp">loading…</span>
+  <span class="stamp" id="autorun" title="The terminal refreshes its own data"></span>
   <span class="spacer"></span>
   <button id="refresh" accesskey="r"><span aria-hidden="true">↻</span> Refresh</button>
   <button id="layersBtn" aria-haspopup="dialog">Layers</button>
@@ -176,7 +189,7 @@
   <div class="grid" id="panels" role="list" style="margin-top:.8rem"></div>
 
   <h2 id="h-chart">Price</h2>
-  <div class="chartwrap">
+  <div class="chartwrap main">
     <div id="chartMeta" class="stamp" style="margin-bottom:.5rem"></div>
     <svg class="chart" id="chart" viewBox="0 0 900 300" role="img"
          aria-labelledby="h-chart" preserveAspectRatio="none"></svg>
@@ -252,7 +265,57 @@ let BOARD=null, LAYERS=[];
 async function getJSON(u){const r=await fetch(u,{cache:"no-store"});
   if(!r.ok) throw new Error(u+" → "+r.status); return r.json();}
 
-let VIEWS=[];
+let VIEWS=[], AUTO=null, LAST_RUNS=null;
+const ONLY=document.body.getAttribute("data-only-domain");
+
+function ago(iso){
+  if(!iso) return "never";
+  const secs=Math.round((Date.now()-new Date(iso).getTime())/1000);
+  if(secs<90) return secs+"s ago";
+  if(secs<5400) return Math.round(secs/60)+" min ago";
+  return Math.round(secs/3600)+"h ago";
+}
+function until(iso){
+  if(!iso) return "";
+  const secs=Math.round((new Date(iso).getTime()-Date.now())/1000);
+  if(secs<=0) return "due now";
+  if(secs<90) return "in "+secs+"s";
+  return "in "+Math.round(secs/60)+" min";
+}
+
+function renderAutorun(){
+  const el=$("#autorun"); if(!el) return;
+  if(!AUTO){ el.textContent=""; return; }
+  el.className="stamp";
+  if(!AUTO.enabled){
+    el.textContent="· self-refresh off"; return;
+  }
+  if(AUTO.running){
+    el.textContent="· refreshing data now…"; return;
+  }
+  let txt="· data refreshed "+ago(AUTO.last_finished_utc);
+  if(AUTO.next_run_utc) txt+=", next "+until(AUTO.next_run_utc);
+  if(AUTO.last_result==="failed"){
+    el.className="stamp bad";
+    txt="· ⚠ last refresh FAILED ("+(AUTO.last_error||"see logs")+")";
+  }else if(AUTO.last_result==="partial"){
+    el.className="stamp warnc";
+    txt="· ⚠ last refresh partial — "+(AUTO.failed_steps||[]).join(", ")+" failed";
+  }
+  el.textContent=txt;
+}
+
+async function pollAutorun(){
+  try{ AUTO=await getJSON("/api/autorun"); }catch(e){ return; }
+  renderAutorun();
+  // When a background refresh lands, pull the new numbers in rather than
+  // leaving the screen showing data the server has already replaced.
+  if(LAST_RUNS!==null && AUTO.runs_completed>LAST_RUNS){
+    say("New data arrived. Updating.");
+    await refresh();
+  }
+  LAST_RUNS=AUTO.runs_completed;
+}
 
 function renderDomainNav(){
   const host=$("#domainNav");
@@ -377,7 +440,12 @@ async function refresh(){
       '<p>'+esc(e.message)+'</p><p>Is the server still running? Close the window and run the '+
       'starter again.</p></div>';
   }
-  try{ VIEWS=(await getJSON("/api/views")).views; renderDomainNav(); await openDomain(); }
+  try{ AUTO=await getJSON("/api/autorun"); renderAutorun(); }catch(e){}
+  try{
+    VIEWS=(await getJSON("/api/views")).views;
+    if(ONLY){ prefs.domain=ONLY; } else { renderDomainNav(); }
+    await openDomain();
+  }
   catch(e){ $("#domainBody").innerHTML='<div class="card"><h3>Domains unavailable</h3>'+
     '<p class="sub">'+esc(e.message)+'</p></div>'; }
   try{ LAYERS=(await getJSON("/api/layers")).layers; await renderLayers(); }
@@ -636,6 +704,10 @@ document.addEventListener("keydown",e=>{
 });
 
 refresh();
+// Keep the "refreshed N min ago" clock honest, and notice when a background
+// refresh lands so the screen never shows data the server has replaced.
+setInterval(pollAutorun, 20000);
+setInterval(renderAutorun, 5000);
 </script>
 </body>
 </html>

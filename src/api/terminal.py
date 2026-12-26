@@ -22,6 +22,7 @@ from __future__ import annotations
 import csv
 import json
 import sys
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from src.api import layers as layer_pkg  # noqa: E402
 from src.api import views as view_pkg  # noqa: E402
+from src.api import autorun  # noqa: E402
 
 DATA_DIR = _REPO_ROOT / "data"
 PAGE = Path(__file__).resolve().parent / "terminal.html"
@@ -42,7 +44,24 @@ PAGE = Path(__file__).resolve().parent / "terminal.html"
 HOST = "127.0.0.1"
 PORT = 8787
 
-app = FastAPI(title="Kippa Terminal", docs_url=None, redoc_url=None)
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """The terminal keeps its own data current.
+
+    Scheduling used to be "external by design" and no cron was ever created,
+    so all four workflows had never run. Nothing outside this process is
+    required now. The clock triggers it, not a request, so the terminal
+    still has no write route.
+    """
+    autorun.start()
+    try:
+        yield
+    finally:
+        autorun.stop()
+
+
+app = FastAPI(title="Kippa Terminal", docs_url=None, redoc_url=None,
+              lifespan=_lifespan)
 
 
 # ---------------------------------------------------------------- helpers
@@ -93,6 +112,29 @@ def index() -> HTMLResponse:
     if not PAGE.exists():
         return HTMLResponse("<h1>terminal.html is missing</h1>", status_code=500)
     return HTMLResponse(PAGE.read_text())
+
+
+@app.get("/d/{key}", response_class=HTMLResponse)
+def single_domain(key: str) -> HTMLResponse:
+    """One domain, on its own, so it can own a screen.
+
+    Same page; the hash tells it which domain to open and to hide the rest.
+    Lets a second monitor sit on Positioning while the laptop shows Overall.
+    """
+    if view_pkg.get(key) is None:
+        return HTMLResponse(
+            f"<h1>No domain named '{key}'</h1>"
+            "<p><a href='/'>Back to the terminal</a></p>", status_code=404)
+    if not PAGE.exists():
+        return HTMLResponse("<h1>terminal.html is missing</h1>", status_code=500)
+    return HTMLResponse(PAGE.read_text().replace(
+        "<body>", f"<body data-only-domain=\"{key}\">", 1))
+
+
+@app.get("/api/autorun")
+def autorun_status() -> JSONResponse:
+    """Read-only. Says when the data was last refreshed and when next."""
+    return JSONResponse(autorun.status())
 
 
 @app.get("/api/board")
