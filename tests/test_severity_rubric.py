@@ -2,6 +2,7 @@
 import copy
 import json
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -124,22 +125,43 @@ def test_override_needs_audit_log_and_keeps_computed():
         sr.score_event(r, T)
 
 
-def test_live_registry_scores_as_documented():
-    """research/2026-11-28_severity_rubric.md table, recomputed on 2026-11-28."""
-    reg = ss.load_registry()
-    assert reg.get("scoring") == "rubric_v1"
-    got = {}
-    for ev in reg["events"]:
-        if ev.get("rubric"):
-            got[ev["id"]] = sr.score_event(ev["rubric"], T)
+def test_documented_table_still_reproduces_from_its_frozen_registry():
+    """research/2026-11-28_severity_rubric.md, recomputed on 2026-11-28.
+
+    This asserts against a FROZEN SNAPSHOT of the registry, not the live one.
+    It used to read the live registry, which meant every legitimate evidence
+    refresh broke it: pinning live data to a fixed date asserts that the
+    registry never gets new sources, which is the opposite of what we want it
+    to do. The snapshot keeps the published research table verifiable forever;
+    drift in the live registry is caught by the test below instead.
+    """
+    snap = json.loads((Path(__file__).parent / "fixtures"
+                       / "registry_2026-11-28.json").read_text())
+    assert snap.get("scoring") == "rubric_v1"
+    got = {ev["id"]: sr.score_event(ev["rubric"], T)
+           for ev in snap["events"] if ev.get("rubric")}
     assert got["hormuz-closure-2026"]["severity"] == 6.49
     assert got["hormuz-closure-2026"]["confidence"] == 0.7
     assert got["us-israel-iran-conflict-2026"]["severity"] == 1.93
     assert got["bab-el-mandeb-houthi-blockade-2026"]["severity"] == 0.16
     assert got["russia-refinery-drone-campaign-2026"]["scored"] is False
+
+
+def test_live_registry_is_scoreable_and_declares_its_exemptions():
+    """Drift check on the LIVE registry, with no date pinned.
+
+    Every active or monitoring event must either carry a rubric or say in
+    writing why it is exempt, and every rubric present must be structurally
+    valid as of today. This is what we actually want enforced on live data;
+    it holds through any refresh.
+    """
+    reg = ss.load_registry()
+    assert reg.get("scoring") == "rubric_v1"
     for ev in reg["events"]:
         if ev.get("status") in ("active", "monitoring"):
             assert ev.get("rubric") or ev.get("rubric_exempt"), ev["id"]
+        if ev.get("rubric"):
+            sr.validate_rubric(ev["rubric"])          # raises on bad structure
 
 
 def _ev(eid, rubric=None, status="active"):

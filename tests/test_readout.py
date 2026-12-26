@@ -94,14 +94,28 @@ def test_gate_thresholds():
 
 
 def test_severity_date_is_rubric_measurement_in_rubric_mode():
-    """Defect 8: rubric mode must not show the legacy hand-set date."""
+    """Defect 8: rubric mode must not show the legacy hand-set date.
+
+    Asserts WHICH date is surfaced, not a literal value. The earlier version
+    pinned today to 2026-11-28 while reading the LIVE registry, so the moment
+    the registry gained a newer source that source read as "published in the
+    future", the rubric failed validation and severity_basis flipped to
+    "rubric invalid". A test of live data must not freeze the clock.
+    """
     from datetime import date as _d
 
     from src.cli import readout as ro
-    se = ro.sourced_evidence(_d(2026, 11, 28))
+    from src.intelligence.geopolitical import strait_status as ss
+
+    se = ro.sourced_evidence(_d.today())
     ev = {e["id"]: e for e in se["events"]}
     h = ev["hormuz-closure-2026"]
     assert h["severity_basis"] == "rubric measurement"
-    assert h["severity_last_assessed"] == "2026-11-25"
+    # The surfaced date is the rubric measurement, never the hand-set assessment.
     assert h["legacy_severity_assessed"] == "2026-08-19"
+    assert h["severity_last_assessed"] != h["legacy_severity_assessed"]
+    live = {e["id"]: e for e in ss.load_registry()["events"]}
+    expected = (live["hormuz-closure-2026"]["rubric"]["inputs"]
+                ["volume_at_risk"]["as_of"])
+    assert h["severity_last_assessed"] == expected
     assert ev["damietta-fsru-strike-2026"]["severity_last_assessed"] is None
