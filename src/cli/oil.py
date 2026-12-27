@@ -126,6 +126,11 @@ def _impact_scoring_all():
                   f"will report it as not present")
 
 
+def _update(arg=None):
+    from src.cli import doctor
+    doctor.update()
+
+
 def _doctor(arg=None):
     from src.cli import doctor
     doctor.main()
@@ -527,6 +532,7 @@ COMMANDS = {
     ("data", "pull"): _data_pull,
     ("data", "quality"): _data_quality,
     ("system", "doctor"): _doctor,
+    ("system", "update"): _update,
     ("signal", "run"): _signal_run,
     ("signal", "show"): _signal_show,
     ("signal", "log"): _signal_log,

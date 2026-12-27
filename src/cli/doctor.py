@@ -30,6 +30,20 @@ def _sh(*args: str) -> str:
         return f"<{type(exc).__name__}>"
 
 
+def _run(*args: str, timeout: int = 300) -> tuple[int, str, str]:
+    """Exit code, stdout, stderr — because git prints 'Updating a..b' to
+    stdout and then ABORTS to stderr. Reading stdout alone made this command
+    announce a successful pull while the checkout stayed exactly where it
+    was, on the old weights. A command that claims success when it failed is
+    worse than one that fails loudly."""
+    try:
+        r = subprocess.run(args, cwd=ROOT, capture_output=True,
+                           text=True, timeout=timeout)
+        return r.returncode, r.stdout.strip(), r.stderr.strip()
+    except Exception as exc:                               # noqa: BLE001
+        return 1, "", f"{type(exc).__name__}: {exc}"
+
+
 def _age_days(iso: str | None) -> int | None:
     if not iso:
         return None
@@ -37,6 +51,69 @@ def _age_days(iso: str | None) -> int | None:
         return (date.today() - date.fromisoformat(str(iso)[:10])).days
     except ValueError:
         return None
+
+
+def update() -> None:
+    """`oil system update` — pull without fighting the tracked data files.
+
+    data/signal_log.jsonl and data/artifact_history.csv are committed ON
+    PURPOSE: every row is a market state that existed once and cannot be
+    recomputed, and a 2026-08-08 container recycle proved that anything
+    gitignored is one restart from gone (doc 010 invariant 2).
+
+    The cost is that a machine which RUNS the platform also modifies them, so
+    `git pull` refuses with "Your local changes would be overwritten". That
+    cost was invisible here, where this repo is the thing being committed
+    from — and on the owner's Mac it silently blocked every pull for hours
+    while he reported warnings from code that had already been fixed.
+
+    This resolves it the honest way round: the repository's copy is the
+    archive and wins; the local runtime rows are regenerated within minutes
+    by the next refresh. It says exactly what it is discarding.
+    """
+    runtime = ["data/signal_log.jsonl", "data/artifact_history.csv"]
+    dirty = [f for f in runtime
+             if _sh("git", "status", "--porcelain", "--", f)]
+    print("Kippa update")
+    print("=" * 66)
+    if dirty:
+        print("  Local runtime rows will be DISCARDED so the pull can run:")
+        for f in dirty:
+            n = _sh("bash", "-lc",
+                    f"git diff --numstat -- {f} | awk '{{print $1}}'")
+            print(f"    {f}  (+{n or '?'} local lines)")
+        print("  The repository's copy is the archive. Your rows are "
+              "regenerated\n  by the next refresh, within about 30 minutes.")
+        print(_sh("git", "checkout", "--", *dirty) or "  reverted")
+    before = _sh("git", "rev-parse", "HEAD")
+    code, out, err = _run("git", "pull")
+    after = _sh("git", "rev-parse", "HEAD")
+
+    if code != 0 or (after == before and "up to date" not in out.lower()):
+        print("\n  PULL FAILED — nothing was updated.")
+        for line in (err or out).splitlines()[:6]:
+            print(f"    {line}")
+        blockers = [l.strip() for l in (err or "").splitlines()
+                    if l.startswith("\t")]
+        if blockers:
+            print("\n  Blocked by local changes to:")
+            for b in blockers:
+                print(f"    {b}")
+            print("  These are not runtime data files, so they were not "
+                  "touched. Decide what\n  to do with them, then run this "
+                  "again:")
+            print("    git stash          # keep them for later")
+            print("    git checkout -- .  # discard them")
+        print(f"\n  still at: {_sh('git', 'log', '--oneline', '-1')}")
+        raise SystemExit(1)
+
+    print(f"\n  git pull: {out.splitlines()[0] if out else '(no output)'}")
+    print(f"  now at:   {_sh('git', 'log', '--oneline', '-1')}")
+    if after != before:
+        print("  CODE CHANGED. If a terminal server is running, stop it "
+              "(Control-C) and\n  start it again — Python does not reload "
+              "code in a running process.")
+    print("\n  Next:  python src/cli/oil.py signal run")
 
 
 def main() -> None:

@@ -101,3 +101,33 @@ def test_it_only_reads():
 def test_it_is_registered_in_the_cli():
     src = (ROOT / "src" / "cli" / "oil.py").read_text()
     assert '("system", "doctor")' in src
+
+
+def test_update_detects_a_failed_pull_instead_of_announcing_success():
+    """`git pull` prints "Updating a..b" to STDOUT and then aborts to STDERR.
+    Reading stdout alone made this command report a successful update while
+    the checkout stayed on the old commit and the old weights — the exact
+    failure it exists to fix, reported as a success."""
+    src = (ROOT / "src" / "cli" / "doctor.py").read_text()
+    assert "returncode" in src
+    assert "PULL FAILED" in src
+    assert "raise SystemExit(1)" in src, "a failed update must exit non-zero"
+
+
+def test_update_only_discards_runtime_data_and_says_so():
+    """signal_log.jsonl and artifact_history.csv are regenerated within
+    minutes. Anything else is the user's work and must not be touched."""
+    src = (ROOT / "src" / "cli" / "doctor.py").read_text()
+    assert 'runtime = ["data/signal_log.jsonl", "data/artifact_history.csv"]' in src
+    assert "will be DISCARDED" in src
+    assert "not runtime data files, so they were not" in src
+
+
+def test_update_warns_that_a_running_server_needs_restarting():
+    src = (ROOT / "src" / "cli" / "doctor.py").read_text()
+    assert "does not reload" in src and "CODE CHANGED" in src
+
+
+def test_update_is_registered():
+    src = (ROOT / "src" / "cli" / "oil.py").read_text()
+    assert '("system", "update")' in src
