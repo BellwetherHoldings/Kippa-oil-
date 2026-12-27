@@ -377,7 +377,7 @@ def sizing() -> dict[str, Any]:
 
 def _fetch_text(url: str) -> str:
     import requests
-    r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
+    r = requests.get(url, timeout=30)
     r.raise_for_status()
     t = re.sub(r"<[^>]+>", " ", r.text)
     return html.unescape(re.sub(r"\s+", " ", t))

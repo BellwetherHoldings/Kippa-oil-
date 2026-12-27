@@ -111,10 +111,13 @@ def parse_chart(payload: dict[str, Any]) -> pd.DataFrame:
 
 def fetch_cl_daily(start: str = "2010-01-01") -> pd.DataFrame:
     import requests
+
+    from src.data.user_agents import headers_for
     p1 = int(datetime.fromisoformat(start).replace(tzinfo=NY).timestamp())
     p2 = int(datetime.now(NY).timestamp())
-    r = requests.get(CHART_URL, params={"period1": p1, "period2": p2, "interval": "1d"},
-                     headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
+    r = requests.get(CHART_URL,
+                     params={"period1": p1, "period2": p2, "interval": "1d"},
+                     headers=headers_for(CHART_URL), timeout=60)
     r.raise_for_status()
     df = parse_chart(r.json())
     today = datetime.now(NY).date()

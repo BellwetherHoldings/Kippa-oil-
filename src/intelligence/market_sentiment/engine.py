@@ -99,8 +99,7 @@ def fetch_cot_annual(years: list[int], timeout: int = 60) -> pd.DataFrame:
     import zipfile
     frames = []
     for y in years:
-        resp = requests.get(ANNUAL_URL.format(year=y), timeout=timeout,
-                            headers={"User-Agent": "Mozilla/5.0"})
+        resp = requests.get(ANNUAL_URL.format(year=y), timeout=timeout)
         resp.raise_for_status()
         with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
             name = zf.namelist()[0]

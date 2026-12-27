@@ -78,10 +78,60 @@ def _signal_show(arg=None):
     composite_signal.main()
 
 
+def _impact_scoring_all():
+    """The four doc-specified impact scorings.
+
+    Three of them — supply_chain_impact, sentiment_impact and
+    macro_intelligence — are COMPOSITE INPUTS under weights v5. Without them
+    `signal run` produced 3 of 6 components on a fresh clone and the
+    composite correctly reported them as "declared but NOT PRESENT". The
+    workflow runner had these steps; this command did not, so the two paths
+    disagreed about what a full run is.
+    """
+    # SOURCE ENGINES FIRST. sentiment_impact reads market_sentiment.json and
+    # supply_chain_impact reads supply_chain_stress.json, both of which the
+    # composite publishes as a side effect of running. On a FIRST run those
+    # files do not exist yet, so the scorings found nothing and the composite
+    # then reported sentiment_impact as absent — 16% of its declared weight.
+    # It self-healed on the second run, which is exactly why it went unseen
+    # on a machine that had already run once.
+    import importlib
+    for label, mod, cls in (
+        ("supply chain", "src.intelligence.supply_chain.engine",
+         "SupplyChainIntelligenceEngine"),
+        ("market sentiment", "src.intelligence.market_sentiment.engine",
+         "MarketSentimentEngine"),
+        ("price momentum", "src.engines.analytics.price_momentum",
+         "PriceMomentumEngine"),
+    ):
+        try:
+            getattr(importlib.import_module(mod), cls)().run()
+        except Exception as exc:                           # noqa: BLE001
+            print(f"  {label} source engine failed ({type(exc).__name__}); "
+                  f"any scoring that needs it will report itself unmeasured")
+
+    for label, mod in (
+        ("geopolitical impact", "src.intelligence.geopolitical.impact_scoring"),
+        ("supply chain impact", "src.intelligence.supply_chain.impact"),
+        ("sentiment impact", "src.intelligence.market_sentiment.impact"),
+        ("macro intelligence", "src.intelligence.macroeconomic.intelligence"),
+    ):
+        try:
+            importlib.import_module(mod).publish()
+            print(f"  {label}: published")
+        except Exception as exc:                           # noqa: BLE001
+            # Never fail the whole run for one scoring; the composite will
+            # report the component as absent, which is the honest outcome.
+            print(f"  {label}: FAILED ({type(exc).__name__}) — the composite "
+                  f"will report it as not present")
+
+
 def _signal_run(arg=None):
     _data_pull()
     print()
     _data_quality()      # invariant #1: data quality comes before analysis
+    print()
+    _impact_scoring_all()   # composite inputs under weights v5
     print()
     _signal_show()
     print()

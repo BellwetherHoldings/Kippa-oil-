@@ -98,8 +98,17 @@ def _public_xls(code: str, freq: str, start: str = "2010-01-01") -> pd.DataFrame
     url = PUBLIC_XLS_URL.format(code=code, freq=freq)
     with _session() as session:
         try:
-            resp = session.get(url, timeout=REQUEST_TIMEOUT * 2,
-                               headers={"User-Agent": "Mozilla/5.0"})
+            # NO User-Agent OVERRIDE ON PURPOSE. This sent "Mozilla/5.0",
+            # and on 2026-12-27 eia.gov began answering that with 403 while
+            # serving requests' own identity (python-requests/2.34) a 200.
+            # Every fresh clone therefore failed its first data_pull, leaving
+            # the terminal with no wti_prices.csv, no crude_inventories.csv
+            # and a composite running on four of seven components.
+            #
+            # The fix is to stop claiming to be a browser rather than to pick
+            # a better disguise: a half-written "Mozilla/5.0" was never true,
+            # it is what the block targets, and the library's real name works.
+            resp = session.get(url, timeout=REQUEST_TIMEOUT * 2)
             resp.raise_for_status()
         except requests.RequestException as exc:
             status = getattr(exc.response, "status_code", "n/a")

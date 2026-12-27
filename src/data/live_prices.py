@@ -24,6 +24,8 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+from src.data.user_agents import headers_for
+
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
@@ -32,7 +34,10 @@ from src.engines.base import DATA_DIR
 
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/CL=F"
 LIVE_PATH = DATA_DIR / "wti_live.csv"
-HEADERS = {"User-Agent": "Mozilla/5.0"}
+# Yahoo refuses the HTTP library's own name (429) and serves "Mozilla/5.0".
+# EIA is the exact opposite. See src/data/user_agents.py for the measured
+# table and why this cannot be one blanket rule.
+HEADERS = headers_for("https://query1.finance.yahoo.com/")
 
 
 def fetch_live_wti(range_: str = "2y") -> pd.DataFrame:

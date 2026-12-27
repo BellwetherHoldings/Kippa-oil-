@@ -129,8 +129,11 @@ def fetch_daily_ohlc(range_: str = "1y") -> tuple[list[tuple], dict[str, Any]]:
     """CL=F daily bars dated in exchange time. Excludes today's bar (it may be
     an in-progress session). Returns (rows, meta); rows = (day, o, h, l, c)."""
     import requests
-    resp = requests.get(CHART_URL, params={"range": range_, "interval": "1d"},
-                        headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
+
+    from src.data.user_agents import headers_for
+    resp = requests.get(CHART_URL,
+                        params={"range": range_, "interval": "1d"},
+                        headers=headers_for(CHART_URL), timeout=30)
     resp.raise_for_status()
     res = resp.json()["chart"]["result"][0]
     meta = res["meta"]
