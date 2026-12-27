@@ -9,21 +9,33 @@
     "price_momentum": 0.08,
     "supply_chain_stress": 0.14,
     "market_sentiment": 0.12,
-    "macro_conditions": 0.10
+    "macro_conditions": 0.1
   },
   "evidence": {
-    "source": "data/backtest_report.json (778 weeks, 2011-2026)",
+    "source": "data/backtest_report.json; re-measured 2026-12-27",
+    "CORRECTION_2026-12-27": "The findings this version's weights were set on were LOOKAHEAD CONTAMINATED. They entered on the EIA `period` date, which is the week the data describes, roughly 6 days before it is published. Re-measured with publication alignment and the composite's own signal convention, inventory_surprise 1w IC is -0.0268 (halves +0.0392 / -0.0847), not +0.131 (+0.203 / +0.061). The contaminated entry reproduces the old numbers to three decimals on the second half, which is how the contamination was identified.",
     "findings": [
-      "inventory_surprise: Spearman IC +0.131 at 1w — predictive in both sample halves (+0.203 / +0.061)",
-      "price_momentum_5d: IC +0.006 overall with sign flip across halves (+0.103 / -0.075) — drift detected, not predictive standalone",
-      "raw IC-proportional split would be 96/4; moderated to 76/24 of the shared 0.34 budget because momentum retains value as a staleness-aware fast-tape check even without standalone alpha"
-    ]
+      "inventory_surprise: 1w Spearman IC -0.0268 publication-aligned (n=805). Not distinguishable from zero: SE(IC) is 0.0353 at this sample size, so |IC| must exceed 0.0707 for t=2.",
+      "price_momentum_5d: 1w IC -0.0115. Also not distinguishable from zero.",
+      "No split of the inventory/momentum budget is distinguishable from zero OR from any other split: 100/0 against 50/50 is Fisher z +0.02, p 0.984. The weight cannot be optimised against available evidence.",
+      "Four of the seven components (geopolitical_risk, supply_chain_stress, market_sentiment, macro_conditions, chokepoint_capacity) have 21 days of history or fewer and cannot be weighted on evidence at all."
+    ],
+    "weights_are_therefore": "A JUDGEMENT, not an optimisation. They are retained as set because no evidence supports any alternative either, and changing them is an owner decision under doc 001 invariant 8 \u2014 not because the original justification still stands. It does not.",
+    "superseded_evidence": {
+      "source": "data/backtest_report.json (778 weeks, 2011-2026)",
+      "findings": [
+        "inventory_surprise: Spearman IC +0.131 at 1w \u2014 predictive in both sample halves (+0.203 / +0.061)",
+        "price_momentum_5d: IC +0.006 overall with sign flip across halves (+0.103 / -0.075) \u2014 drift detected, not predictive standalone",
+        "raw IC-proportional split would be 96/4; moderated to 76/24 of the shared 0.34 budget because momentum retains value as a staleness-aware fast-tape check even without standalone alpha"
+      ]
+    },
+    "see": "research/inventory_weight_2026-12-27.md"
   },
   "provisional_weights": {
     "chokepoint_capacity": {
-      "status": "NOT BACKTESTED — provisional, under observation",
+      "status": "NOT BACKTESTED \u2014 provisional, under observation",
       "why": "Introduced 2026-07-26 after a documented failure: geopolitical_risk sat pinned at 100/100 for three weeks (rhetoric) while ~8.5M bbl/day still transited the strait and US crude inventories BUILT +2.0M bbl. Event severity and realized supply impact diverged, and the composite had no way to see it.",
-      "weight_basis": "Taken FROM geopolitical_risk (0.30 -> 0.18 + 0.12), not added on top. Both measure the same underlying phenomenon — supply disruption — so the 'disruption budget' stays at 0.30 total, with 40% of it routed through the harder, physically-measured input rather than the narrative one.",
+      "weight_basis": "Taken FROM geopolitical_risk (0.30 -> 0.18 + 0.12), not added on top. Both measure the same underlying phenomenon \u2014 supply disruption \u2014 so the 'disruption budget' stays at 0.30 total, with 40% of it routed through the harder, physically-measured input rather than the narrative one.",
       "honest_limitation": "There is no information coefficient for this component. The observation series began 2026-07-17 and has too few points for any IC to mean anything. The 0.12 is reasoned, not measured. Revisit once >=26 weekly observations exist and the backtest engine can score it; if it fails to add predictive value, cut it back to geopolitical_risk.",
       "review_after": "2027-01-31"
     }
@@ -37,12 +49,12 @@
     {
       "version": 2,
       "date": "2026-07-14",
-      "note": "Backtest-informed: inventory 0.18→0.26, momentum 0.18→0.08, geopolitical 0.28→0.30."
+      "note": "Backtest-informed: inventory 0.18\u21920.26, momentum 0.18\u21920.08, geopolitical 0.28\u21920.30."
     },
     {
       "version": 3,
       "date": "2026-07-26",
-      "note": "Split the disruption budget: geopolitical_risk 0.30→0.18, new chokepoint_capacity 0.12 (realized shipping capacity). Total unchanged at 0.30. Provisional and un-backtested — see provisional_weights."
+      "note": "Split the disruption budget: geopolitical_risk 0.30\u21920.18, new chokepoint_capacity 0.12 (realized shipping capacity). Total unchanged at 0.30. Provisional and un-backtested \u2014 see provisional_weights."
     }
   ]
 }
