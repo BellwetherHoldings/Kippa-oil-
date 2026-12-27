@@ -304,3 +304,39 @@ def test_the_domain_label_names_the_domain_and_its_headline():
     page = (ROOT / "src" / "api" / "terminal.html").read_text()
     assert "d.headline_label" in page and "d.level" in page, (
         "the label must carry the headline, not just the title")
+
+
+def test_the_overall_view_says_which_engines_feed_the_signal():
+    """Weights v5 retired supply_chain_stress, market_sentiment and
+    macro_conditions as composite components. Those engines still run and
+    still belong on the screen — but shown beside the composite with no
+    marking, a reader would reasonably assume they drive it. They do not."""
+    import json as _json
+    from src.api import views as _vp
+    weights = _json.loads((ROOT / "config" / "weights.json").read_text())
+    declared = set(weights["weights"])
+    d = _vp.get("overall").safe_detail()
+    labels = {"Geopolitical risk": "geopolitical_risk",
+              "Supply chain stress": "supply_chain_stress",
+              "Market sentiment": "market_sentiment",
+              "Macro conditions": "macro_conditions"}
+    seen = 0
+    for mtr in d.metrics:
+        comp = labels.get(mtr.label)
+        if comp is None or mtr.value is None:
+            continue
+        seen += 1
+        if comp in declared:
+            assert "Feeds the signal" in mtr.context, mtr.label
+        else:
+            assert "NOT a signal input" in mtr.context, (
+                f"{mtr.label} is not a composite component but the screen "
+                f"does not say so")
+    assert seen >= 3, "expected the engine headline rows"
+
+
+def test_the_feeds_the_signal_marking_is_read_from_the_weights_file():
+    """Hardcoding the list would drift the moment the composition changes
+    again — which it did twice in one day."""
+    src = (ROOT / "src" / "api" / "views" / "overall.py").read_text()
+    assert "weights.json" in src and "in_composite" in src

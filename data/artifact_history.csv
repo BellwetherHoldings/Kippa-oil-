@@ -378,3 +378,5 @@ captured_at,series,value,as_of,source
 2026-12-27T15:28:37+00:00,confidence_score,66.8,2026-12-27,signal_confidence.json
 2026-12-27T15:28:37+00:00,data_quality_overall,99.4,2026-12-27T15:25:47+00:00,data_quality_report.json
 2026-12-27T15:28:37+00:00,platform_risk_score,41.3,2026-12-27,risk_assessment.json
+2026-12-27T15:45:46+00:00,data_quality_overall,99.4,2026-12-27T15:45:24+00:00,data_quality_report.json
+2026-12-27T15:45:46+00:00,news_sentiment,-0.008,2026-12-27,news_narrative.json

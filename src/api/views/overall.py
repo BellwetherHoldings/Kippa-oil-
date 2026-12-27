@@ -37,7 +37,41 @@ class Overall(View):
 
         m: list[Metric] = []
 
+        # WHICH ENGINES ACTUALLY DRIVE THE SIGNAL. Weights v5 retired
+        # supply_chain_stress, market_sentiment, macro_conditions and
+        # inventory_surprise as composite components, replacing them with the
+        # doc roll-ups. Those engines still run and still publish, so they
+        # still belong on this screen — but shown beside the composite with
+        # no marking, a reader would reasonably assume they feed it. They do
+        # not. Read from the weights file so this cannot drift from the truth.
+        try:
+            import json as _json
+            from pathlib import Path as _P
+            _w = _json.loads((_P(__file__).resolve().parents[3] / "config"
+                              / "weights.json").read_text())
+            in_composite = set(_w["weights"])
+            weights_version = _w.get("version")
+        except Exception:                                  # noqa: BLE001
+            in_composite, weights_version = set(), None
+
+        # engine headline label -> the component name it would carry
+        COMPONENT_OF = {
+            "Geopolitical risk": "geopolitical_risk",
+            "Supply chain stress": "supply_chain_stress",
+            "Market sentiment": "market_sentiment",
+            "Macro conditions": "macro_conditions",
+        }
+
         def add(label, value, as_of, context, tone="neutral", units="", extreme=""):
+            comp = COMPONENT_OF.get(label)
+            if comp is not None and value is not None:
+                if comp in in_composite:
+                    context = f"{context} Feeds the signal."
+                else:
+                    context = (f"{context} NOT a signal input under weights "
+                               f"v{weights_version} — a platform reading only; "
+                               f"its data reaches the composite through the "
+                               f"doc roll-up that replaced it.")
             # A missing artifact yields None and renders as "no data" — never a
             # placeholder that reads like a measurement.
             m.append(Metric(label=label, value=value, as_of=as_of, units=units,
