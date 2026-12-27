@@ -131,3 +131,23 @@ def test_update_warns_that_a_running_server_needs_restarting():
 def test_update_is_registered():
     src = (ROOT / "src" / "cli" / "oil.py").read_text()
     assert '("system", "update")' in src
+
+
+def test_signal_run_derives_its_inputs_before_judging_their_quality():
+    """On a first clean run data quality reported 59.3/100 on a perfectly
+    healthy fetch, because inventory_surprise.csv and feature_panel.csv are
+    DERIVED from the raw pulls and had not been built yet when the quality
+    check looked. It corrected itself on the second run, which is why it was
+    invisible on a machine that had already run once."""
+    src = (ROOT / "src" / "cli" / "oil.py").read_text()
+    assert "_derive_inputs()" in src
+    i_derive = src.index("_derive_inputs()     #")
+    i_quality = src.index("_data_quality()      #")
+    assert i_derive < i_quality, "quality is judged before the data is built"
+
+
+def test_the_feature_panel_is_actually_written_not_just_computed():
+    """build_weekly_panel() RETURNS the frame and only writes the CSV under
+    its own __main__, so calling it left the file missing and scored 0.0."""
+    src = (ROOT / "src" / "cli" / "oil.py").read_text()
+    assert 'panel.to_csv(DATA_DIR / "feature_panel.csv"' in src

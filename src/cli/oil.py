@@ -136,9 +136,39 @@ def _doctor(arg=None):
     doctor.main()
 
 
+def _derive_inputs():
+    """Build the DERIVED data files before quality is assessed.
+
+    inventory_surprise.csv and feature_panel.csv are computed from the raw
+    pulls, but on a FIRST run they did not exist yet when _data_quality()
+    looked, so it scored them 0.0 and reported overall quality 59.3/100 on a
+    perfectly healthy fetch. The owner's first clean run showed exactly that.
+    It corrected itself on the second run, which is why it was never seen
+    here. Derived data is data: it is built before it is judged.
+    """
+    try:
+        from src.engines.scoring.inventory_surprise import InventorySurpriseEngine
+        InventorySurpriseEngine().run()
+    except Exception as exc:                               # noqa: BLE001
+        print(f"  inventory surprise not derived ({type(exc).__name__}); "
+              f"data quality will report it missing, which is accurate")
+    try:
+        # build_weekly_panel() RETURNS the frame; it only writes the CSV
+        # under its own __main__, so calling it alone left feature_panel.csv
+        # missing and data quality scoring it 0.0.
+        from src.engines.data_processing.features import (DATA_DIR,
+                                                          build_weekly_panel)
+        panel = build_weekly_panel()
+        panel.to_csv(DATA_DIR / "feature_panel.csv", index=False)
+    except Exception as exc:                               # noqa: BLE001
+        print(f"  feature panel not derived ({type(exc).__name__}); "
+              f"data quality will report it missing, which is accurate")
+
+
 def _signal_run(arg=None):
     _data_pull()
     print()
+    _derive_inputs()     # derived data is data: build it before judging it
     _data_quality()      # invariant #1: data quality comes before analysis
     print()
     _impact_scoring_all()   # composite inputs under weights v5
