@@ -177,3 +177,64 @@ def test_the_ledger_only_used_current_regime_rows():
     assert used <= len(current), (
         f"the ledger used {used} rows but only {len(current)} exist under the "
         f"current weighting — it is reaching across the boundary")
+
+
+# ---------------------------------------------------------------------------
+# History must accumulate, not be replaced by the latest snapshot
+# ---------------------------------------------------------------------------
+
+def test_a_short_cftc_fetch_cannot_destroy_accumulated_history(tmp_path,
+                                                               monkeypatch):
+    """data/cftc_positioning.csv went from 156 weeks starting 2024-01-09 to 60
+    starting 2025-09-02 — losing the most recent two months AND the oldest
+    year — because the writer put one fetch straight over the file. Meanwhile
+    market_sentiment.json still advertised 156 rows, so the loss was invisible
+    from the artifact.
+
+    Doc 001 invariant 6: historical information must remain preserved.
+    """
+    import pandas as pd
+    import src.intelligence.market_sentiment.engine as ms
+
+    csv = tmp_path / "cftc_positioning.csv"
+    monkeypatch.setattr(ms, "HISTORY_CSV", csv)
+
+    def frame(dates):
+        return pd.DataFrame({
+            "date": pd.to_datetime(dates),
+            "net_noncomm": range(len(dates)),
+            "net_pct_oi": [0.01] * len(dates),
+            "open_interest_all": [1_000_000] * len(dates),
+            "noncomm_positions_long_all": [10] * len(dates),
+            "noncomm_positions_short_all": [5] * len(dates),
+        })
+
+    full = [f"2026-{m:02d}-01" for m in range(1, 13)]
+    assert ms._write_history(frame(full)) == 12
+
+    # a later run returns only three recent weeks
+    short = ["2026-10-01", "2026-11-01", "2026-12-01"]
+    rows = ms._write_history(frame(short))
+    assert rows == 12, f"history shrank to {rows} — the old rows were lost"
+
+    kept = pd.read_csv(csv)
+    assert len(kept) == 12
+    assert str(kept["date"].min())[:10] == "2026-01-01", (
+        "the oldest row was dropped by a short fetch")
+
+
+def test_an_unreadable_history_file_is_not_overwritten(tmp_path, monkeypatch):
+    """A file we cannot parse is not a licence to delete it."""
+    import pandas as pd
+    import src.intelligence.market_sentiment.engine as ms
+    csv = tmp_path / "cftc_positioning.csv"
+    csv.write_text("this is not a csv\x00\x01")
+    monkeypatch.setattr(ms, "HISTORY_CSV", csv)
+    df = pd.DataFrame({
+        "date": pd.to_datetime(["2026-12-01"]), "net_noncomm": [1],
+        "net_pct_oi": [0.01], "open_interest_all": [1],
+        "noncomm_positions_long_all": [1],
+        "noncomm_positions_short_all": [1]})
+    before = csv.read_bytes()
+    assert ms._write_history(df) is None
+    assert csv.read_bytes() == before, "an unparseable history file was clobbered"

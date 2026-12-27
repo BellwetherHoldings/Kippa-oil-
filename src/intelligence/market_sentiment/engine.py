@@ -142,7 +142,34 @@ def _write_history(df: pd.DataFrame) -> int | None:
             "noncomm_positions_long_all": "noncommercial_long",
             "noncomm_positions_short_all": "noncommercial_short",
         })
+        # MERGE WITH WHAT IS ALREADY ON DISK. This used to write `out`
+        # straight over the file, so a short fetch DESTROYED accumulated
+        # history: on 2026-12-27 the file went from 156 weeks starting
+        # 2024-01-09 to 60 weeks starting 2025-09-02, losing the most recent
+        # two months as well as the oldest year, while market_sentiment.json
+        # still advertised 156 rows. Doc 001 invariant 6 — historical
+        # information must remain preserved — and the same lesson as
+        # artifact-history: a RECORD accumulates, it is not replaced by the
+        # latest snapshot.
         HISTORY_CSV.parent.mkdir(parents=True, exist_ok=True)
+        if HISTORY_CSV.exists():
+            try:
+                prior = pd.read_csv(HISTORY_CSV)
+                prior["date"] = pd.to_datetime(prior["date"]).dt.date
+                before = len(prior)
+                out = (pd.concat([prior, out], ignore_index=True)
+                       .drop_duplicates(subset=["date"], keep="last")
+                       .sort_values("date")
+                       .reset_index(drop=True))
+                # Trim only from the OLD end, and only past the window.
+                if len(out) > HISTORY_WEEKS:
+                    out = out.tail(HISTORY_WEEKS).reset_index(drop=True)
+                if len(out) < before:
+                    # Cannot happen via merge; if it ever does, keep the file.
+                    return None
+            except Exception:                           # noqa: BLE001
+                # An unreadable existing file is not a licence to delete it.
+                return None
         out.to_csv(HISTORY_CSV, index=False)
         return len(out)
     except Exception:                                   # noqa: BLE001
