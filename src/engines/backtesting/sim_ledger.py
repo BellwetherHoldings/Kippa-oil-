@@ -40,7 +40,9 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from src.engines.base import DATA_DIR, Engine
-from src.engines.backtesting.signal_log import load_rows
+from src.engines.backtesting.signal_log import (load_rows,
+                                               latest_regime_rows,
+                                               weight_regimes)
 
 SIM_TRADES = DATA_DIR / "sim_trades.json"
 
@@ -73,13 +75,30 @@ class SimLedgerEngine(Engine):
     ) -> tuple[dict[str, Any], list[str]]:
         from datetime import datetime
 
-        rows = [r for r in load_rows()
+        # ONLY the rows produced by the weighting currently in force. This
+        # used to call load_rows(), which returns everything — and on
+        # 2026-12-27, when inventory_surprise moved from 26% to 13%, that
+        # became 339 rows of one statistic plus rows of another. Simulating a
+        # P&L across that boundary would report the performance of a signal
+        # that never existed. The shared reader now refuses to pool, and this
+        # is the correct accessor rather than an exemption from it.
+        regime, regime_rows = latest_regime_rows()
+        rows = [r for r in regime_rows
                 if r.get("composite") is not None and r.get("wti")]
         if len(rows) < self.min_rows:
+            all_regimes = weight_regimes(load_rows(allow_mixed_weights=True))
+            older = {k: v for k, v in all_regimes.items() if k != regime}
+            extra = ""
+            if older:
+                extra = (f" {sum(older.values())} row(s) exist under earlier "
+                         f"weightings ({', '.join(sorted(older))}) and are "
+                         f"deliberately NOT used: they describe a different "
+                         f"signal.")
             raise ValueError(
-                f"signal log has {len(rows)} usable rows — need at least "
-                f"{self.min_rows} to "
-                "simulate. Let the watch loop run and capture signals first."
+                f"signal log has {len(rows)} usable rows under the current "
+                f"weighting ({regime}) — need at least {self.min_rows} to "
+                f"simulate. Let the watch loop run and capture signals "
+                f"first.{extra}"
             )
 
         rows.sort(key=lambda r: r["at"])

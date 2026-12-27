@@ -59,6 +59,25 @@ def _engine_step(import_path: str, cls_name: str) -> Callable[[], None]:
     return step
 
 
+def _step_capture_signal() -> None:
+    """Record the full component vector to data/signal_log.jsonl.
+
+    This existed only inside the watch LOOP (src/engines/automation/watch.py),
+    which nothing runs — so the workflow simulated a signal log that nothing
+    was feeding. The mirror of the failure the comment on sim_ledger already
+    records: "a signal log that is captured but never simulated tells you
+    nothing, which is exactly what happened between 08-10 and 08-19."
+
+    It matters more since the weights v3 -> v4 split on 2026-12-27: sim_ledger
+    now uses only rows from the weighting in force, so without capture here it
+    would have no current-regime rows at all and would fail indefinitely.
+    """
+    from src.engines.backtesting.signal_log import capture
+    row = capture(trigger="workflow")
+    print(f"  signal captured: composite={row.get('composite')} "
+          f"under {row.get('weights_source')}")
+
+
 def _step_news_sentiment() -> None:
     """Publish the research-only news narrative score. Never raises."""
     from src.intelligence.market_sentiment.news_narrative import publish
@@ -108,6 +127,7 @@ def _step_capture_history() -> None:
 
 STEPS: dict[str, Callable[[], None]] = {
     "data_pull": _step_data_pull,
+    "capture_signal": _step_capture_signal,
     "news_sentiment": _step_news_sentiment,
     "registry_watch": _step_registry_watch,
     "capture_history": _step_capture_history,

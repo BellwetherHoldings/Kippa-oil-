@@ -133,8 +133,27 @@ def capture(trigger: str = "manual") -> dict[str, Any] | None:
     return row
 
 
-def load_rows() -> list[dict[str, Any]]:
-    """Read the log. Tolerates partial final lines from a killed process."""
+class MixedWeightRegimes(ValueError):
+    """Raised when rows from different composite weightings would be pooled.
+
+    A composite computed under one set of weights is a DIFFERENT STATISTIC
+    from one computed under another. Averaging a hit rate, an IC or a P&L
+    across a weights boundary produces a number that describes no signal that
+    ever existed. Recording the boundary was not enough — nothing stopped a
+    caller pooling anyway — so this is the choke point that does.
+    """
+
+
+def weight_regimes(rows: list[dict[str, Any]]) -> dict[str, int]:
+    """weights_source -> row count, for whatever rows are in hand."""
+    out: dict[str, int] = {}
+    for r in rows:
+        out[str(r.get("weights_source") or "<unrecorded>")] = \
+            out.get(str(r.get("weights_source") or "<unrecorded>"), 0) + 1
+    return out
+
+
+def _read_raw() -> list[dict[str, Any]]:
     if not SIGNAL_LOG.exists():
         return []
     rows = []
@@ -149,12 +168,83 @@ def load_rows() -> list[dict[str, Any]]:
     return rows
 
 
+def load_rows(allow_mixed_weights: bool = False) -> list[dict[str, Any]]:
+    """Read the log. Tolerates partial final lines from a killed process.
+
+    REFUSES by default to hand back rows spanning more than one weights
+    version. Pass allow_mixed_weights=True only to inspect the log as a log —
+    never to compute a statistic over it. For per-regime analysis use
+    load_rows_by_regime(), which makes the segmentation explicit.
+    """
+    rows = _read_raw()
+    regimes = weight_regimes(rows)
+    if len(regimes) > 1 and not allow_mixed_weights:
+        detail = ", ".join(f"{k} ({n} rows)" for k, n in sorted(regimes.items()))
+        raise MixedWeightRegimes(
+            f"The signal log spans {len(regimes)} composite weightings: "
+            f"{detail}. A composite computed under one weighting is a "
+            f"different statistic from one computed under another, so any "
+            f"average across them describes no signal that ever existed. "
+            f"Use load_rows_by_regime() to analyse each separately, or "
+            f"load_rows(allow_mixed_weights=True) only to inspect the raw log."
+        )
+    return rows
+
+
+def load_rows_by_regime() -> dict[str, list[dict[str, Any]]]:
+    """Rows grouped by weights version, newest version last."""
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for r in _read_raw():
+        grouped.setdefault(str(r.get("weights_source") or "<unrecorded>"),
+                           []).append(r)
+    return dict(sorted(grouped.items()))
+
+
+def latest_regime_rows() -> tuple[str | None, list[dict[str, Any]]]:
+    """Only the rows from the weighting currently in force.
+
+    This is what a performance statistic should almost always use: it is the
+    only subset that describes the signal as it exists now.
+    """
+    from src.engines.scoring.composite_signal import _load_weights
+    try:
+        _, current = _load_weights()
+    except Exception:                                      # noqa: BLE001
+        current = None
+    grouped = load_rows_by_regime()
+    # Exactly one regime means there is nothing to mix, so hand it back
+    # whatever it is labelled. The guard exists to stop POOLING ACROSS a
+    # boundary, not to refuse a log that predates version labelling — the
+    # first version conflated the two and starved every caller of a
+    # single-regime log.
+    if len(grouped) == 1:
+        only = next(iter(grouped))
+        return only, grouped[only]
+    if current and str(current) in grouped:
+        return str(current), grouped[str(current)]
+    if current:
+        # The current weighting has produced NO rows yet. Returning the
+        # previous regime's rows here would be the whole defect in one line:
+        # they do not describe the signal as it exists now. An empty list is
+        # the honest answer, and the caller sees the version it asked about.
+        return str(current), []
+    if not grouped:
+        return None, []
+    newest = sorted(grouped)[-1]
+    return newest, grouped[newest]
+
+
 def stats() -> dict[str, Any]:
-    """What has actually been captured, so coverage gaps are visible."""
-    rows = load_rows()
+    """What has actually been captured, so coverage gaps are visible.
+
+    Inspection, not a statistic, so mixed regimes are allowed here — and
+    reported, so the caller can see the log is not one series.
+    """
+    rows = load_rows(allow_mixed_weights=True)
     if not rows:
         return {"rows": 0, "note": "signal log is empty"}
 
+    regimes = weight_regimes(rows)
     comps: dict[str, int] = {}
     for r in rows:
         for name in (r.get("components") or {}):

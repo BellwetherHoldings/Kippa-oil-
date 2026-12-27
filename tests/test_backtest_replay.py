@@ -192,7 +192,10 @@ def _sim_rows(scores_prices, start=None):
 
 def test_sim_opens_and_closes_a_long(tmp_path, monkeypatch):
     rows = _sim_rows([(0.30, 80.0), (0.25, 81.0), (-0.05, 82.0)])
-    monkeypatch.setattr(sim_mod, "load_rows", lambda: rows)
+    monkeypatch.setattr(sim_mod, "latest_regime_rows",
+                        lambda: ("config/weights.json v4", rows))
+    monkeypatch.setattr(sim_mod, "load_rows",
+                        lambda allow_mixed_weights=False: rows)
     monkeypatch.setattr(sim_mod, "SIM_TRADES", tmp_path / "sim_trades.json")
 
     d = sim_mod.SimLedgerEngine(slippage=0.0, min_rows=2).run().data
@@ -206,7 +209,10 @@ def test_sim_opens_and_closes_a_long(tmp_path, monkeypatch):
 
 def test_sim_shorts_on_negative_score(tmp_path, monkeypatch):
     rows = _sim_rows([(-0.30, 80.0), (0.05, 78.0)])
-    monkeypatch.setattr(sim_mod, "load_rows", lambda: rows)
+    monkeypatch.setattr(sim_mod, "latest_regime_rows",
+                        lambda: ("config/weights.json v4", rows))
+    monkeypatch.setattr(sim_mod, "load_rows",
+                        lambda allow_mixed_weights=False: rows)
     monkeypatch.setattr(sim_mod, "SIM_TRADES", tmp_path / "sim_trades.json")
 
     d = sim_mod.SimLedgerEngine(slippage=0.0, min_rows=2).run().data
@@ -218,7 +224,10 @@ def test_sim_shorts_on_negative_score(tmp_path, monkeypatch):
 
 def test_sim_slippage_costs_both_ways(tmp_path, monkeypatch):
     rows = _sim_rows([(0.30, 80.0), (-0.05, 80.0)])
-    monkeypatch.setattr(sim_mod, "load_rows", lambda: rows)
+    monkeypatch.setattr(sim_mod, "latest_regime_rows",
+                        lambda: ("config/weights.json v4", rows))
+    monkeypatch.setattr(sim_mod, "load_rows",
+                        lambda allow_mixed_weights=False: rows)
     monkeypatch.setattr(sim_mod, "SIM_TRADES", tmp_path / "sim_trades.json")
 
     d = sim_mod.SimLedgerEngine(slippage=0.05, min_rows=2).run().data
@@ -228,7 +237,10 @@ def test_sim_slippage_costs_both_ways(tmp_path, monkeypatch):
 
 def test_sim_ignores_sub_gate_scores(tmp_path, monkeypatch):
     rows = _sim_rows([(0.10, 80.0), (0.15, 81.0), (0.05, 82.0)])
-    monkeypatch.setattr(sim_mod, "load_rows", lambda: rows)
+    monkeypatch.setattr(sim_mod, "latest_regime_rows",
+                        lambda: ("config/weights.json v4", rows))
+    monkeypatch.setattr(sim_mod, "load_rows",
+                        lambda allow_mixed_weights=False: rows)
     monkeypatch.setattr(sim_mod, "SIM_TRADES", tmp_path / "sim_trades.json")
 
     d = sim_mod.SimLedgerEngine(slippage=0.0, min_rows=2).run().data
@@ -238,7 +250,10 @@ def test_sim_ignores_sub_gate_scores(tmp_path, monkeypatch):
 
 def test_sim_marks_an_open_position(tmp_path, monkeypatch):
     rows = _sim_rows([(0.30, 80.0), (0.28, 83.0), (0.31, 84.0), (0.29, 85.0)])
-    monkeypatch.setattr(sim_mod, "load_rows", lambda: rows)
+    monkeypatch.setattr(sim_mod, "latest_regime_rows",
+                        lambda: ("config/weights.json v4", rows))
+    monkeypatch.setattr(sim_mod, "load_rows",
+                        lambda allow_mixed_weights=False: rows)
     monkeypatch.setattr(sim_mod, "SIM_TRADES", tmp_path / "sim_trades.json")
 
     d = sim_mod.SimLedgerEngine(slippage=0.0, min_rows=2).run().data
@@ -249,11 +264,33 @@ def test_sim_marks_an_open_position(tmp_path, monkeypatch):
 
 
 def test_sim_refuses_a_thin_log(tmp_path, monkeypatch):
-    monkeypatch.setattr(sim_mod, "load_rows", lambda: _sim_rows([(0.3, 80.0)]))
+    thin = _sim_rows([(0.3, 80.0)])
+    monkeypatch.setattr(sim_mod, "latest_regime_rows",
+                        lambda: ("config/weights.json v4", thin))
+    monkeypatch.setattr(sim_mod, "load_rows",
+                        lambda allow_mixed_weights=False: thin)
     monkeypatch.setattr(sim_mod, "SIM_TRADES", tmp_path / "sim_trades.json")
     result = sim_mod.SimLedgerEngine().run()
     assert not result.ok
     assert "need at least 4" in str(result.error)
+
+
+def test_sim_says_which_rows_it_refused_to_use(tmp_path, monkeypatch):
+    """When a thin CURRENT regime sits alongside a fat older one, the error
+    must name the rows being left out. Silently simulating on one row while
+    339 sit unused next door is how a boundary gets crossed by accident."""
+    thin = _sim_rows([(0.3, 80.0)])
+    old = _sim_rows([(0.1, 70.0), (0.2, 71.0), (0.3, 72.0), (0.4, 73.0)])
+    for r in old:
+        r["weights_source"] = "config/weights.json v3"
+    monkeypatch.setattr(sim_mod, "latest_regime_rows",
+                        lambda: ("config/weights.json v4", thin))
+    monkeypatch.setattr(sim_mod, "load_rows",
+                        lambda allow_mixed_weights=False: thin + old)
+    monkeypatch.setattr(sim_mod, "SIM_TRADES", tmp_path / "sim_trades.json")
+    err = str(sim_mod.SimLedgerEngine().run().error)
+    assert "v3" in err and "deliberately NOT used" in err
+    assert "different signal" in err
 
 
 def test_sim_reports_pnl_concentration(tmp_path, monkeypatch):
@@ -263,7 +300,10 @@ def test_sim_reports_pnl_concentration(tmp_path, monkeypatch):
         (0.30, 80.0), (-0.05, 90.0),      # +10.0  <- dominant
         (0.30, 80.0), (-0.05, 80.1),      # +0.1
     ])
-    monkeypatch.setattr(sim_mod, "load_rows", lambda: rows)
+    monkeypatch.setattr(sim_mod, "latest_regime_rows",
+                        lambda: ("config/weights.json v4", rows))
+    monkeypatch.setattr(sim_mod, "load_rows",
+                        lambda allow_mixed_weights=False: rows)
     monkeypatch.setattr(sim_mod, "SIM_TRADES", tmp_path / "sim_trades.json")
 
     s = sim_mod.SimLedgerEngine(slippage=0.0, min_rows=2).run().data["summary"]
@@ -274,7 +314,10 @@ def test_sim_reports_pnl_concentration(tmp_path, monkeypatch):
 def test_sim_never_writes_the_live_ledger(tmp_path, monkeypatch):
     """Doc 010 invariant 6: research stays out of production."""
     rows = _sim_rows([(0.30, 80.0), (0.25, 81.0), (-0.05, 82.0), (0.1, 82.0)])
-    monkeypatch.setattr(sim_mod, "load_rows", lambda: rows)
+    monkeypatch.setattr(sim_mod, "latest_regime_rows",
+                        lambda: ("config/weights.json v4", rows))
+    monkeypatch.setattr(sim_mod, "load_rows",
+                        lambda allow_mixed_weights=False: rows)
     monkeypatch.setattr(sim_mod, "SIM_TRADES", tmp_path / "sim_trades.json")
 
     from src.engines.base import DATA_DIR
