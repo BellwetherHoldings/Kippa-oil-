@@ -18,7 +18,8 @@
         "strategy",
         "monitoring",
         "sim_ledger",
-        "gate_sweep"
+        "gate_sweep",
+        "capture_history"
       ]
     },
     "quick_signal": {
@@ -29,7 +30,8 @@
         "composite_signal",
         "risk_assessment",
         "signal_confidence",
-        "monitoring"
+        "monitoring",
+        "capture_history"
       ]
     },
     "watch_cycle": {
@@ -44,7 +46,8 @@
         "risk_assessment",
         "signal_confidence",
         "strategy",
-        "monitoring"
+        "monitoring",
+        "capture_history"
       ]
     },
     "daily_validation": {
@@ -55,7 +58,8 @@
         "sim_ledger",
         "gate_sweep",
         "intraday_sim",
-        "backtest"
+        "backtest",
+        "capture_history"
       ]
     }
   }

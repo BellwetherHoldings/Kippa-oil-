@@ -90,6 +90,11 @@ class View(ABC):
     subtitle: str = ""
     doc: str = ""                   # the governing document, e.g. "020"
     artifact: str = ""              # published JSON under data/
+    # Some views read a persisted series rather than a published artifact
+    # (the history view reads a CSV). Provenance is still mandatory — the
+    # contract requires `artifact` OR `source_file` — but it must not be
+    # satisfied by naming a JSON file that does not exist.
+    source_file: str = ""           # e.g. "artifact_history.csv"
     help_text: str = ""
     stale_after_days: int = 45
     order: int = 100                # nav position; lower sorts first
@@ -137,4 +142,5 @@ class View(ABC):
     def describe(self) -> dict:
         return {"key": self.key(), "title": self.title, "subtitle": self.subtitle,
                 "doc": self.doc, "artifact": self.artifact,
+                "source_file": self.source_file,
                 "help": self.help_text, "order": self.order}

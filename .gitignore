@@ -50,6 +50,16 @@ logs/
 
 # Data (large files)
 *.csv
+
+# EXCEPTION: the accumulated artifact history must survive the container.
+# Every other CSV here is a cache that can be refetched from EIA, FRED, CFTC
+# or Yahoo. This one cannot: it is a record of what the platform BELIEVED on
+# each day, and nothing outside this repo stores that. Left ignored it would
+# be rebuilt from zero every session, which is precisely the gap it exists to
+# close - a geopolitical forecast feature was impossible on 2026-12-27 for
+# want of exactly this history. It grows by about 14 rows a day, so roughly
+# 400 KB a year.
+!data/artifact_history.csv
 *.parquet
 *.h5
 *.hdf5

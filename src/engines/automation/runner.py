@@ -59,8 +59,24 @@ def _engine_step(import_path: str, cls_name: str) -> Callable[[], None]:
     return step
 
 
+def _step_capture_history() -> None:
+    """Append this run's headline values to the historical series.
+
+    Deliberately LAST in every workflow that has it: it records what the other
+    steps published, so running it earlier would store the previous cycle's
+    numbers. It also must not be able to fail a workflow — losing one day of
+    history is a small loss, failing the run that produced the day's signal is
+    not.
+    """
+    from src.data.artifact_history import capture
+    result = capture()
+    print(f"  history: +{result['rows_added']} row(s), "
+          f"{result['rows_total']} total")
+
+
 STEPS: dict[str, Callable[[], None]] = {
     "data_pull": _step_data_pull,
+    "capture_history": _step_capture_history,
     "data_quality": _engine_step("src.data.quality", "DataQualityEngine"),
     "inventory_surprise": _step_inventory_surprise,
     "composite_signal": _engine_step(

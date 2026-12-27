@@ -41,7 +41,16 @@ def test_every_view_declares_its_contract():
         d = v.describe()
         assert d["title"], f"{v.key()} has no title"
         assert d["help"], f"{v.key()} has no help text"
-        assert v.artifact, f"{v.key()} names no source artifact"
+        assert v.artifact or v.source_file, (
+            f"{v.key()} names no source artifact and no source file; every "
+            f"view must declare where its numbers come from")
+        if v.artifact:
+            assert not v.artifact.endswith(".json"), (
+                f"{v.key()}: artifact is a stem, .json is appended")
+        if v.source_file:
+            assert "." in v.source_file, (
+                f"{v.key()}: source_file should be a filename with an "
+                f"extension, not a stem")
 
 
 def test_nav_is_ordered_deterministically():
