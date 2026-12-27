@@ -65,11 +65,33 @@ def test_the_record_calls_the_weights_a_judgement():
         "longer stands")
 
 
-def test_the_weights_themselves_were_not_changed():
-    """Correcting a rationale is not licence to change the signal."""
+def test_the_weight_change_was_an_owner_decision_with_its_reason_recorded():
+    """This test previously asserted inventory stayed at 0.26, because
+    correcting a rationale is not licence to change the signal. The owner then
+    made the call to cut it, so the property worth holding changed: the change
+    must be recorded as a DECISION with an honest reason, not presented as an
+    improvement the evidence supports — because it is not one."""
+    w = json.loads(WEIGHTS.read_text())
+    assert w["weights"]["inventory_surprise"] == 0.13
+    assert sum(w["weights"].values()) == pytest.approx(1.0, abs=1e-9)
+    entry = w["changelog"][-1]
+    assert entry["version"] == 4
+    assert entry["decided_by"] == "owner"
+    assert "NOT because the change can be shown to improve the signal" in \
+        entry["rationale"]
+    assert entry["breaks_history"].startswith("YES")
+
+
+def test_the_disruption_budget_was_not_quietly_inflated():
+    """geopolitical_risk + chokepoint_capacity is a declared 0.30 budget that
+    was SPLIT when chokepoint came online, not grown. A proportional spread of
+    the freed weight across all six would have pushed it to 0.3526 — an
+    unrequested design change."""
     w = json.loads(WEIGHTS.read_text())["weights"]
-    assert w["inventory_surprise"] == 0.26
-    assert sum(w.values()) == pytest.approx(1.0, abs=1e-9)
+    assert w["geopolitical_risk"] + w["chokepoint_capacity"] == pytest.approx(0.30)
+    assert w["geopolitical_risk"] == 0.18 and w["chokepoint_capacity"] == 0.12
+    note = json.loads(WEIGHTS.read_text())["changelog"][-1]["redistribution_note"]
+    assert "0.3526" in note and "nobody asked for" in note
 
 
 # ------------------------------------------------- the measurement holds
@@ -119,3 +141,32 @@ def test_the_analysis_is_written_down():
     assert "lookahead-contaminated" in txt.lower()
     assert "cannot be shown to improve the signal" in txt
     assert "Not done:" in txt, "it must state what was deliberately left alone"
+
+
+def test_a_weights_change_is_announced_as_breaking_comparability():
+    """Until 2026-12-27 the composite only detected components appearing or
+    vanishing, so a weight change — which makes every prior row a different
+    statistic just as surely — passed with comparable_to_history still true."""
+    src = (ROOT / "src" / "engines" / "scoring" / "composite_signal.py").read_text()
+    assert "_previous_weights_version" in src
+    assert "WEIGHTS CHANGED" in src
+    assert "weights_version_change is None" in src, (
+        "comparable_to_history must take the weights version into account")
+
+
+def test_history_can_be_segmented_by_weights_version():
+    """The mechanism that makes the break survivable: every logged row carries
+    the version that produced it."""
+    import json as _json
+    log = ROOT / "data" / "signal_log.jsonl"
+    if not log.exists():
+        pytest.skip("signal log absent")
+    seen = set()
+    for line in log.read_text().splitlines():
+        try:
+            seen.add(_json.loads(line).get("weights_source"))
+        except Exception:                                  # noqa: BLE001
+            continue
+    assert seen and None not in seen, (
+        "a logged composite with no weights_source cannot be placed in a "
+        "regime")

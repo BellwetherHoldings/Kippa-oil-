@@ -142,6 +142,21 @@ def _label(score: float) -> str:
 
 
 
+def _previous_weights_version() -> str | None:
+    """The weights_source recorded on the last published composite."""
+    path = DATA_DIR / "composite_signal.json"
+    if not path.exists():
+        return None
+    try:
+        prev = json.loads(path.read_text())
+    except Exception:                                      # noqa: BLE001
+        return None
+    if prev.get("status") != "success":
+        return None
+    src = (prev.get("data") or {}).get("weights_source")
+    return str(src) if src else None
+
+
 def _previous_component_set() -> set[str] | None:
     """
     Component set from the most recent signal-log row, or None if there is no
@@ -445,6 +460,31 @@ class CompositeSignalEngine(Engine):
         # online and turned a 6-component composite into a 7-component one
         # mid-series — every row in data/signal_log.jsonl before that point is
         # a different statistic from every row after it.
+        # A WEIGHT CHANGE BREAKS COMPARABILITY TOO, and until 2026-12-27 this
+        # check could not see one. It compared component SETS only, so moving
+        # inventory_surprise from 26% to 13% — which makes every prior row a
+        # different statistic just as surely as adding a component does —
+        # would have passed with comparable_to_history still reading true.
+        # That is the identical defect the comment above describes being bitten
+        # by when macro_conditions came online, one field across.
+        weights_version_change = None
+        prev_ver = _previous_weights_version()
+        cur_ver = str(weights_source)
+        if prev_ver is not None and prev_ver != cur_ver:
+            weights_version_change = {
+                "previous": prev_ver,
+                "current": cur_ver,
+                "effect": ("the composite is a different statistic either side "
+                           "of this change; rows logged under the previous "
+                           "version are not comparable with rows logged after"),
+            }
+            warnings.append(
+                f"WEIGHTS CHANGED: {prev_ver} -> {cur_ver}. Every composite "
+                f"logged under {prev_ver} is a different statistic from every "
+                f"one logged after it. History is not comparable across this "
+                f"boundary."
+            )
+
         prev_set = _previous_component_set()
         composition_change = None
         if prev_set is not None and prev_set != present:
@@ -478,8 +518,10 @@ class CompositeSignalEngine(Engine):
             "missing_benchmark_components": missing_benchmark,
             "excluded_nominal_weight": excluded_weight,
             "comparable_to_history": not missing_benchmark
-                                     and composition_change is None,
+                                     and composition_change is None
+                                     and weights_version_change is None,
             "composition_change": composition_change,
+            "weights_version_change": weights_version_change,
             "components": components,
             "methodology": (
                 "score = Σ(weight × freshness_confidence × signal) / "

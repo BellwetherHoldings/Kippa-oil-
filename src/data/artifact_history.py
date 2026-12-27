@@ -54,7 +54,16 @@ FIELDS = ("captured_at", "series", "value", "as_of", "source")
 
 # artifact stem -> {series name: field in artifact["data"]}
 SERIES: dict[str, dict[str, str]] = {
-    "composite_signal": {"composite_score": "composite_score"},
+    "composite_signal": {
+        "composite_score": "composite_score",
+        # The composite is a DIFFERENT STATISTIC either side of a weights
+        # change. Without this, the series silently mixes regimes and a future
+        # modeller has no way to segment it — which is precisely what this
+        # whole file exists to prevent. Captured as a number so it fits the
+        # long format with no migration; join on captured_at to split the
+        # series at each boundary.
+        "composite_weights_version": "_weights_version",
+    },
     "geopolitical_risk": {
         "geopolitical_risk": "risk_score",
         "geo_unmeasured_events": "unmeasured_event_count",
@@ -85,6 +94,11 @@ SERIES: dict[str, dict[str, str]] = {
 # name so seeded and live rows land in the same series.
 SEED_FIELDS: dict[str, str] = {
     "composite": "composite_score",
+    # signal_log.jsonl records weights_source on every row, so the historical
+    # regime is READ, not inferred. Without it the seeded composite history
+    # and the live history would sit in one undifferentiated series across a
+    # weights boundary.
+    "weights_source": "composite_weights_version",
     "geo_risk": "geopolitical_risk",
     "supply_stress": "supply_chain_stress",
     "confidence_score": "confidence_score",
@@ -162,7 +176,13 @@ def capture(now: str | None = None) -> dict[str, Any]:
             continue
         as_of = data.get("as_of") or ""
         for series, field in mapping.items():
-            val = data.get(field)
+            if field == "_weights_version":
+                # "config/weights.json v4" -> 4
+                import re as _re
+                m = _re.search(r"v(\d+)\s*$", str(data.get("weights_source", "")))
+                val = int(m.group(1)) if m else None
+            else:
+                val = data.get(field)
             if val is None or isinstance(val, bool):
                 continue
             if not isinstance(val, (int, float)):
@@ -220,6 +240,12 @@ def seed_from_signal_log() -> dict[str, Any]:
             val = r.get(field)
             if val is None or isinstance(val, bool):
                 continue
+            if series == "composite_weights_version":
+                import re as _re
+                m = _re.search(r"v(\d+)\s*$", str(val))
+                if not m:
+                    continue
+                val = int(m.group(1))
             if not isinstance(val, (int, float)):
                 continue
             # geo carries its own measurement date in the log; everything else

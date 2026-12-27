@@ -1,15 +1,15 @@
 {
   "_schema": "Composite signal weights (docs/006_Scoring_System.md). This file is version-controlled: every weight change is a reviewed commit with its evidence, never an automatic update (human oversight invariant). The composite engine loads these over its built-in defaults.",
-  "version": 3,
-  "effective_date": "2026-07-26",
+  "version": 4,
+  "effective_date": "2026-12-27",
   "weights": {
     "geopolitical_risk": 0.18,
     "chokepoint_capacity": 0.12,
-    "inventory_surprise": 0.26,
-    "price_momentum": 0.08,
-    "supply_chain_stress": 0.14,
-    "market_sentiment": 0.12,
-    "macro_conditions": 0.1
+    "inventory_surprise": 0.13,
+    "price_momentum": 0.1036,
+    "supply_chain_stress": 0.1814,
+    "market_sentiment": 0.1555,
+    "macro_conditions": 0.1295
   },
   "evidence": {
     "source": "data/backtest_report.json; re-measured 2026-12-27",
@@ -55,6 +55,17 @@
       "version": 3,
       "date": "2026-07-26",
       "note": "Split the disruption budget: geopolitical_risk 0.30\u21920.18, new chokepoint_capacity 0.12 (realized shipping capacity). Total unchanged at 0.30. Provisional and un-backtested \u2014 see provisional_weights."
+    },
+    {
+      "version": 4,
+      "date": "2026-12-27",
+      "change": "inventory_surprise 26% -> 13%; the freed 13 points redistributed proportionally among supply_chain_stress, market_sentiment, macro_conditions and price_momentum ONLY.",
+      "decided_by": "owner",
+      "rationale": "NOT because the change can be shown to improve the signal \u2014 it cannot. Measured publication-aligned at n=802, no split of the inventory/momentum budget is distinguishable from zero or from any other split (100/0 vs 50/50: Fisher z +0.02, p 0.984), and today's composite label is neutral at every weight from 0% to 26%. The reason is that v3's 26% rested on a LOOKAHEAD-CONTAMINATED IC of +0.131, which re-measures to -0.0268 once entry moves from the EIA `period` date to publication. The weight's justification was void, and the owner chose not to carry 32.5% effective weight on an input with no measurable edge.",
+      "expected_effect": "Composite moves roughly +0.014 on current inputs (-0.126 -> -0.112), label unchanged at neutral. No decision changes today.",
+      "breaks_history": "YES. Every composite computed under v3 is a different statistic from every one computed under v4. See comparable_to_history in data/composite_signal.json.",
+      "see": "research/inventory_weight_2026-12-27.md",
+      "redistribution_note": "geopolitical_risk and chokepoint_capacity were deliberately EXCLUDED from the redistribution. They form a declared 0.30 'disruption budget' that was split between them when chokepoint_capacity was introduced, not inflated. A proportional spread across all six would have raised that budget to 0.3526 \u2014 a design change nobody asked for, and one that a test (test_weights_include_capacity_and_still_sum_to_one) correctly caught."
     }
   ]
 }

@@ -171,3 +171,36 @@ def test_the_view_reports_the_shortfall_honestly():
     for m in d.metrics:
         if "1 distinct" in m.units:
             assert "carries no information" in m.context
+
+
+def test_the_weights_version_is_recorded_alongside_the_composite():
+    """The composite is a DIFFERENT STATISTIC either side of a weights change.
+    Without the version in the series, a future modeller would pool v3 and v4
+    rows into one undifferentiated history — exactly what this file exists to
+    prevent, happening inside this file."""
+    s = ah.summary()
+    assert "composite_weights_version" in s, (
+        "composite_score is being accumulated with no record of which weights "
+        "produced it")
+    cov = s["composite_weights_version"]
+    assert cov["distinct_days"] >= s["composite_score"]["distinct_days"] - 1, (
+        "the version series must cover the composite series, or part of the "
+        "history cannot be segmented")
+
+
+def test_the_version_is_read_from_the_log_not_assumed():
+    """signal_log.jsonl records weights_source on every row, so the historical
+    regime is read. Defaulting it to the current version would have labelled
+    v3 rows as v4."""
+    src = (ROOT / "src" / "data" / "artifact_history.py").read_text()
+    assert '"weights_source": "composite_weights_version"' in src
+    import csv
+    p = ROOT / "data" / "artifact_history.csv"
+    if not p.exists():
+        pytest.skip("no history yet")
+    with p.open(newline="") as fh:
+        vals = {r["value"] for r in csv.DictReader(fh)
+                if r["series"] == "composite_weights_version"}
+    assert len(vals) >= 2, (
+        f"only versions {vals} recorded; the v3->v4 boundary should be visible "
+        f"in the history")
