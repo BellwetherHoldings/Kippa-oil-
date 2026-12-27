@@ -419,12 +419,22 @@ async function openDomain(){
     const loud=/INCOMPLETE|CROWDED|NOT BACKTESTABLE|EDGE VERDICT|NO HISTORY|not measured|no spare/i.test(n);
     return '<div class="notebox'+(loud?" warnb":"")+'">'+(loud?'<span aria-hidden="true">⚠</span> ':"")+esc(n)+'</div>';
   }).join("");
-  body.innerHTML='<div class="card">'+head+dated+
+  // Screen-reader labels on the DOMAIN cards too. The board panels had them;
+  // these two did not, so an end-to-end check found 7 of 9 cards labelled.
+  // A card a screen reader announces as an unnamed group is a card a
+  // screen-reader user has to read character by character to identify.
+  const headLabel = esc([d.title || "", d.headline_label || "",
+                         (d.headline===null||d.headline===undefined)?"":String(d.headline),
+                         d.level || ""].filter(Boolean).join(", "));
+  const metricLabel = esc((d.title || "detail") + " detail, "
+                          + ((d.metrics||[]).length) + " measurements");
+  body.innerHTML='<div class="card" role="region" aria-label="'+headLabel+'">'+head+dated+
     (d.summary?'<p>'+esc(d.summary)+'</p>':"")+stale+
     (d.help?'<p class="sub"><strong>What this means:</strong> '+esc(d.help)+'</p>':"")+
     svgSeries(d)+
     '</div>'+notes+
-    ((d.metrics||[]).length?'<div class="card">'+d.metrics.map(mline).join("")+'</div>':"");
+    ((d.metrics||[]).length?'<div class="card" role="region" aria-label="'
+      +metricLabel+'">'+d.metrics.map(mline).join("")+'</div>':"");
 }
 
 async function refresh(){

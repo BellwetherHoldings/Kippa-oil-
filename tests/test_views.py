@@ -285,3 +285,22 @@ def test_domain_nav_marks_the_current_domain_for_screen_readers():
     page = (ROOT / "src" / "api" / "terminal.html").read_text()
     assert 'aria-current=' in page
     assert 'id="domainNav"' in page and 'aria-label="Choose a domain to open"' in page
+
+
+def test_every_card_the_terminal_renders_is_screen_reader_labelled():
+    """An end-to-end check found 7 of 9 cards labelled: the board panels had
+    aria-labels, the two DOMAIN cards did not. A card announced as an unnamed
+    group has to be read character by character to identify."""
+    page = (ROOT / "src" / "api" / "terminal.html").read_text()
+    # the board panel path
+    assert 'class="card" role="listitem"' in page
+    # both domain-card paths
+    assert page.count('class="card" role="region" aria-label=') == 2, (
+        "a domain card is rendered without aria-label")
+    assert "headLabel" in page and "metricLabel" in page
+
+
+def test_the_domain_label_names_the_domain_and_its_headline():
+    page = (ROOT / "src" / "api" / "terminal.html").read_text()
+    assert "d.headline_label" in page and "d.level" in page, (
+        "the label must carry the headline, not just the title")
