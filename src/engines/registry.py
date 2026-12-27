@@ -204,8 +204,36 @@ class EngineRegistryEngine(Engine):
         return data, ["static inspection of every registered engine class"]
 
 
+def _ensure_derived_inputs() -> None:
+    """Build derived data files if they are absent, before anything grades
+    them.
+
+    data/feature_panel.csv is computed from the raw pulls. `oil signal run`
+    builds it; `oil system run` did not, so on a machine where it had never
+    been written the Data Layer scored 78.7/100 instead of 99.4 and blamed a
+    missing file that nothing in that path ever creates. Two entry points
+    disagreeing about what a complete run is, which is the same shape as the
+    three ordering defects found today.
+
+    Only fills gaps: an existing panel is left alone, so this cannot slow a
+    normal run or overwrite a good file with a worse one.
+    """
+    from src.engines.base import DATA_DIR
+    panel = DATA_DIR / "feature_panel.csv"
+    if panel.exists():
+        return
+    try:
+        from src.engines.data_processing.features import build_weekly_panel
+        build_weekly_panel().to_csv(panel, index=False)
+        print(f"  derived {panel.name} (absent before this run)")
+    except Exception as exc:                               # noqa: BLE001
+        print(f"  could not derive {panel.name} ({type(exc).__name__}); "
+              f"the Data Layer will report it missing, which is accurate")
+
+
 def run_full_system(pull_data: bool = False) -> dict[str, Any]:
     """Run every doc's engine in dependency order; return the board."""
+    _ensure_derived_inputs()
     if pull_data:
         from src.data import eia_client
         eia_client.main()

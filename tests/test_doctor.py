@@ -151,3 +151,17 @@ def test_the_feature_panel_is_actually_written_not_just_computed():
     its own __main__, so calling it left the file missing and scored 0.0."""
     src = (ROOT / "src" / "cli" / "oil.py").read_text()
     assert 'panel.to_csv(DATA_DIR / "feature_panel.csv"' in src
+
+
+def test_system_run_also_derives_the_feature_panel():
+    """`signal run` built it; `system run` did not, so a machine where it had
+    never been written scored the Data Layer 78.7/100 and blamed a file that
+    nothing in that path creates. Two entry points disagreeing about what a
+    complete run is — the same shape as the other ordering defects."""
+    src = (ROOT / "src" / "engines" / "registry.py").read_text()
+    assert "_ensure_derived_inputs()" in src
+    i_derive = src.index("    _ensure_derived_inputs()")
+    i_def = src.index("def run_full_system")
+    assert i_derive > i_def, "derivation must be inside run_full_system"
+    assert "if panel.exists():" in src, (
+        "it must only fill gaps, never overwrite a good panel")
