@@ -1,0 +1,72 @@
+{
+  "_schema": "Flow-balance model of Gulf crude egress. NOT a physical simulation: no pipeline hydraulics, no tanker scheduling, no refinery configuration, no port berth limits. It answers one question — given chokepoint capacity, how much Gulf crude can reach open water, and what binds first.",
+  "_provenance": "EVERY capacity below is sourced. Nothing is estimated to fill a gap; a route with no sourced capacity is declared unknown rather than guessed. Figures carry the date they were stated.",
+  "_known_limits": [
+    "Pipeline capacities are nameplate, and nameplate is not deliverable throughput. Petroline has historically run well below 4 mb/d.",
+    "Pre-war baselines are Kpler's March 2025 to February 2026 averages, a fixed window, so a post-war demand shift is not reflected.",
+    "Storage is not modelled. In reality onshore tanks absorb days of mismatch before flows must balance.",
+    "Only crude and products are counted, as in the Kpler measures. NGLs and LNG are excluded."
+  ],
+  "nodes": {
+    "gulf_production": {
+      "label": "Persian Gulf loadings available for export",
+      "type": "source",
+      "capacity_kbd": 20000,
+      "source": "registry note 2026-08: '~20 mb/d pre-war baseline' for total Gulf flows",
+      "as_of": "2026-08-13",
+      "confidence": "low",
+      "note": "A round baseline figure, not a measurement. Used only as an upper bound on the source node."
+    },
+    "open_water": {"label": "Reachable export markets", "type": "sink"}
+  },
+  "chokepoints": {
+    "strait_of_hormuz": {
+      "label": "Strait of Hormuz",
+      "baseline_kbd": 17100,
+      "current_kbd": 9300,
+      "current_percent": 54,
+      "source": "Kpler media briefing 2026-12-22, flow data to 2026-12-20: total Hormuz clearance 9.3 mb/d against a pre-war 17.1 mb/d",
+      "as_of": "2026-12-20"
+    },
+    "bab_el_mandeb": {
+      "label": "Bab el-Mandeb / Red Sea",
+      "baseline_kbd": 2800,
+      "current_kbd": 5300,
+      "current_percent": 82,
+      "source": "Kpler media briefing 2026-12-22: Red Sea flows 5.3 mb/d against 2.8 mb/d pre-war; transits 18% below pre-threat",
+      "as_of": "2026-12-20",
+      "note": "current_percent is the TRANSIT measure (100-18). By VOLUME this chokepoint is at 189% of its pre-war level. The two disagree by more than a factor of two and the registry records both rather than blending them."
+    }
+  },
+  "routes": {
+    "hormuz_transit": {
+      "label": "Direct strait transit",
+      "path": ["gulf_production", "strait_of_hormuz", "open_water"],
+      "capacity_kbd": null,
+      "capacity_source": "no independent capacity figure; the strait's throughput IS the Hormuz measure above, so a separate route capacity would double-count",
+      "bypasses": []
+    },
+    "adcop_fujairah": {
+      "label": "ADCOP pipeline to Fujairah / Oman terminals",
+      "path": ["gulf_production", "open_water"],
+      "capacity_kbd": 1400,
+      "capacity_range_kbd": [1000, 1400],
+      "capacity_source": "registry note: 'ADCOP (~1-1.4 mb/d)'",
+      "as_of": "2026-08-13",
+      "observed_loadings_kbd": 3986,
+      "observed_baseline_kbd": 3416,
+      "observed_source": "Kpler: 'Fujairah and Oman terminals loaded 3,986 kbd, above their pre-war level of 3,416 kbd'",
+      "bypasses": ["strait_of_hormuz"],
+      "note": "Observed terminal loadings EXCEED the pipeline's nameplate because the terminals are also fed by sources other than ADCOP, including ship-to-ship transfer. The pipeline capacity and the terminal throughput are different quantities and are kept separate."
+    },
+    "petroline_yanbu": {
+      "label": "Petroline (East-West) to Yanbu, exiting via the Red Sea",
+      "path": ["gulf_production", "bab_el_mandeb", "open_water"],
+      "capacity_kbd": 4000,
+      "capacity_source": "registry note: 'Petroline/Yanbu (~4 mb/d)'",
+      "as_of": "2026-08-13",
+      "bypasses": ["strait_of_hormuz"],
+      "note": "THE STRUCTURAL POINT OF THIS MODEL. This route escapes Hormuz and then meets Bab el-Mandeb. The registry recorded it in August: 'the East-West pipeline doing its job - but Yanbu barrels exit via Bab el-Mandeb, now under Houthi blockade'. Treating it as a clean bypass overstates egress."
+    }
+  }
+}

@@ -51,8 +51,9 @@
     {
       "id": "digital-twin",
       "title": "Supply chain digital twin simulations",
-      "status": "idea",
-      "doc_ref": "018 advanced simulation"
+      "status": "in_progress",
+      "doc_ref": "018 advanced simulation",
+      "note": "Flow-balance model of Gulf egress, NOT a physical simulation: no hydraulics, tanker scheduling, refinery configs or berth limits, all declared. Every capacity sourced; an unsourced route is excluded and the total flagged a floor. Key structure: Petroline/Yanbu escapes Hormuz only to meet Bab el-Mandeb, so paths take minima not sums. Answers what the platform could not: a full Hormuz closure still leaves ~3,700 kbd (18% of baseline), and that is a FLOOR - the bypass leg validates 14% LOW against Kpler because terminals are fed by more than ADCOP. Nothing wired into the composite."
     },
     {
       "id": "sentiment-nlp",
