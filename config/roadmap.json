@@ -45,8 +45,9 @@
     {
       "id": "sdk-clients",
       "title": "Client SDKs for the platform API",
-      "status": "idea",
-      "doc_ref": "018 API ecosystem"
+      "status": "in_progress",
+      "doc_ref": "018 API ecosystem",
+      "note": "Client built with two transports behind one interface. Local transport reads published artifacts and needs no keys - it is the default because the HTTP API is NOT OPERATED (owner decision 2026-12-27). HTTP transport works the day the API is switched on, with no calling-code change; tests assert both transports return identical payloads. See docs/USING_THE_CLIENT.md."
     },
     {
       "id": "digital-twin",
@@ -61,6 +62,17 @@
       "status": "in_progress",
       "doc_ref": "021 alternative sources",
       "note": "Built as an auditable lexicon, NOT a neural model: invariant 3 requires explainable models and a general sentiment model would invert the sign (tanker attacks are bullish for crude). 18/20 on a hand-labelled set, but IN-SAMPLE after tuning on it, so out-of-sample accuracy is unknown. Research only - deliberately not wired into the composite, confidence or sizing. artifact-history records it from day one so it becomes testable."
+    }
+  ],
+  "decisions": [
+    {
+      "id": "api-out-of-scope",
+      "date": "2026-12-27",
+      "decision": "The HTTP API is not operated.",
+      "rationale": "The terminal is the platform's interface and reads published artifacts directly. The SDK's local transport needs no keys either. Nothing in use requires the API.",
+      "consequence": "env:PLATFORM_API_KEYS is excluded from the deployment readiness verdict. It is still evaluated and still reports passed: false - out of scope is NOT the same as passing, and a warning names it as failing on every run.",
+      "reversal": "Set PLATFORM_API_KEYS. The gate returns to counting automatically; scope is data-driven, not a hardcoded suppression. The API code and its tests are retained, and the SDK pins its contract.",
+      "not_done": "The API was NOT deleted and its engine was NOT silenced. api_status.json still warns that it serves nothing."
     }
   ]
 }

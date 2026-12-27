@@ -66,6 +66,40 @@ ENV_KEYS: dict[str, dict[str, Any]] = {
 
 REQUIRED_ENV = tuple(ENV_KEYS)        # kept: other modules import this name
 
+# Capabilities the owner has declared OUT OF SCOPE. This is not the same thing
+# as a passing gate and must never be confused with one.
+#
+#   FRED_API_KEY passes because the capability IS PRESENT — a keyless fallback
+#   delivers all three indicators and is verified on every run.
+#   PLATFORM_API_KEYS is OUT OF SCOPE because the capability is genuinely
+#   ABSENT and not wanted: the owner's decision is that the terminal is the
+#   product, so the HTTP API is not operated.
+#
+# An out-of-scope gate is still EVALUATED, still REPORTED, and still shows its
+# real pass/fail state. It is only excluded from the readiness verdict, and the
+# artifact says how many were excluded and why. Marking it "passed" would be a
+# lie; hiding it would be worse.
+#
+# Scope is data-driven and reverses itself: if PLATFORM_API_KEYS is ever set,
+# the capability exists again and the gate returns to counting. Nothing has to
+# be edited to bring it back.
+OUT_OF_SCOPE_GATES: dict[str, str] = {
+    "env:PLATFORM_API_KEYS":
+        "The HTTP API is not operated. The terminal is the platform's "
+        "interface and reads published artifacts directly; the SDK's local "
+        "transport needs no keys either. The API code and its tests remain, "
+        "so switching it on is a matter of setting the key — at which point "
+        "this gate counts again automatically.",
+}
+
+
+def _scope_of(gate_name: str, passed: bool) -> tuple[bool, str | None]:
+    """(counts_toward_readiness, reason_if_not). Set keys are always in scope."""
+    reason = OUT_OF_SCOPE_GATES.get(gate_name)
+    if reason is None or passed:
+        return True, None
+    return False, reason
+
 
 def _fallback_is_working(spec: dict[str, Any],
                          data_dir: Path) -> tuple[bool, str]:
@@ -160,14 +194,34 @@ class DeploymentReadinessEngine(Engine):
         gates.append({"gate": "data_tier_writable",
                       "passed": os.access(DATA_DIR, os.W_OK)})
 
-        failed = [g["gate"] for g in gates if not g["passed"]]
+        for g in gates:
+            in_scope, why = _scope_of(g["gate"], g["passed"])
+            g["counts_toward_readiness"] = in_scope
+            if not in_scope:
+                g["out_of_scope_reason"] = why
+
+        failed = [g["gate"] for g in gates
+                  if not g["passed"] and g["counts_toward_readiness"]]
+        excluded = [g["gate"] for g in gates
+                    if not g["counts_toward_readiness"]]
         for g in failed:
             warnings.append(f"gate failed: {g}")
+        for g in excluded:
+            # Visible, and never phrased as a pass.
+            warnings.append(
+                f"gate OUT OF SCOPE (failing, not counted): {g} — "
+                f"{OUT_OF_SCOPE_GATES[g].split('.')[0]}.")
 
         data = {
             "ready": not failed,
             "as_of": date.today().isoformat(),
             "gates": gates,
+            "gates_total": len(gates),
+            "gates_counted": sum(1 for g in gates
+                                 if g["counts_toward_readiness"]),
+            "gates_out_of_scope": excluded,
+            "gates_failed": failed,
+            "readiness_is_conditional_on_scope": bool(excluded),
             "test_gate": "run `oil deploy check` for the pytest gate "
                          "(kept out of this engine to avoid recursion)",
         }
@@ -179,9 +233,18 @@ def main() -> None:
     if not result.ok:
         raise SystemExit(f"Engine failed: {result.error}")
     d = result.data
+    counted = [g for g in d["gates"] if g.get("counts_toward_readiness", True)]
     print(f"Deployment (doc 015): "
           f"{'✓ READY' if d['ready'] else '✗ NOT READY'} — "
-          f"{sum(g['passed'] for g in d['gates'])}/{len(d['gates'])} gates")
+          f"{sum(g['passed'] for g in counted)}/{len(counted)} gates in scope")
+    # Printed as FAILING, never folded into the count. "READY - 5/6" alongside
+    # a green verdict was the first version of this line and it was
+    # self-contradictory.
+    for g in d["gates"]:
+        if not g.get("counts_toward_readiness", True):
+            state = "passing" if g["passed"] else "FAILING"
+            print(f"  out of scope ({state}, not counted): {g['gate']}")
+            print(f"      {g.get('out_of_scope_reason', '')[:100]}")
     print("  Published → data/deployment_readiness.json")
 
 
