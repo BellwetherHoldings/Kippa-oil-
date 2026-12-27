@@ -127,9 +127,43 @@ Domains available: `overall`, `geopolitical`, `supply_chain`, `refineries`,
 **"Python 3.10 or newer is not installed."** — install it from python.org and
 double-click again.
 
-**Double-click does nothing.** — you downloaded a ZIP. Either clone with
-GitHub Desktop instead, or run `chmod +x Start-Kippa-Mac.command` once in
-Terminal.
+**Double-click opens the file in an EDITOR instead of running it.** — this
+happens in practice, not just in theory. Either the execute bit is missing, or
+`.command` files on this Mac are associated with a text editor. Close the
+editor window with **Cmd+W → Don't Save** first; if the title said "Edited",
+open GitHub Desktop and **right-click the file → Discard Changes** before
+anything else, or you will be running a modified script.
+
+Then, once, in Terminal:
+
+```bash
+cd ~/Documents/GitHub/Kippa-oil-
+chmod +x Start-Kippa-Mac.command
+```
+
+If it still opens in an editor afterwards, it is the file association:
+right-click the file → **Open With → Terminal**, and tick **Always Open With**.
+
+**`ModuleNotFoundError: No module named 'fastapi'`** — the dependencies were
+never installed. The starter does this automatically on first run, but running
+the server directly does not:
+
+```bash
+pip3 install -r requirements.txt
+```
+
+**`error: externally-managed-environment`** from pip — this Mac's Python does
+not allow installing into itself. Use a virtual environment inside the project
+folder, which is the safe fix:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python src/cli/oil.py terminal serve
+```
+
+With a venv, that last line replaces `python3 src/cli/oil.py terminal serve`
+every time.
 
 **"The install failed."** — check the internet connection and try again; it
 needs to reach PyPI once.
