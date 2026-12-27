@@ -43,6 +43,122 @@ HORIZONS = {          # target column → calendar days
     "fwd_ret_1w": 7,
     "fwd_ret_4w": 28,
 }
+
+# --------------------------------------------------------------------------
+# Why there is no geopolitical feature, recorded so nobody has to rediscover
+# it — or, worse, add a fabricated one.
+#
+# The obvious "fix" for the regime-blindness warning is to regress forward
+# returns on the platform's own geopolitical risk score. That was tried and
+# measured on 2026-12-27. It does not work, and the numbers say why:
+#
+#     usable weeks with any geo value   14 of 802  (1.7%)
+#     weeks with no geo value          788 of 802 (98.3%)
+#     distinct values of the regressor  3
+#     observations before the crisis    0
+#     fitted coefficient               -0.02592
+#     standard error                    0.04370
+#     t-statistic                      -0.59
+#     degrees of freedom                9
+#
+# A coefficient identified by 14 overlapping weeks inside a SINGLE episode,
+# from three distinct values, with no pre-crisis variation at all, is not an
+# estimate. It is a fitted artifact — and because the live forecast sits
+# inside that same episode, including it would be fitting the thing it claims
+# to predict. The honest move is to leave the model a fundamentals baseline,
+# say so structurally rather than in a warning string, and take the regime
+# information from the one component that legitimately carries it: the
+# scenario simulation.
+GEO_FEATURE_DIAGNOSTIC = {
+    "estimable": False,
+    "checked_on": "2026-12-27",
+    "source_tried": "data/signal_log.jsonl geo_risk series",
+    "usable_weeks": 14,
+    "total_weeks": 802,
+    "coverage_pct": 1.7,
+    "distinct_values": 3,
+    "observations_before_crisis": 0,
+    "fitted_coefficient": -0.02592,
+    "standard_error": 0.04370,
+    "t_statistic": -0.59,
+    "degrees_of_freedom": 9,
+    "conclusion": (
+        "Not estimable. A geopolitical regressor would be identified by 14 "
+        "overlapping weeks inside one episode, from 3 distinct values, with "
+        "zero pre-crisis variation. The forecast stays a fundamentals "
+        "baseline; regime risk is carried by the scenario simulation, not by "
+        "a fabricated coefficient."
+    ),
+}
+
+
+def _regime_context(sim: dict | None, interval_95: list[float]) -> dict | None:
+    """What the fundamentals interval leaves out, from the scenario engine.
+
+    This is NOT a second forecast and must never be read as one. The
+    simulation's scenarios are regime-specific where this regression is not,
+    so the comparison shows the SIZE of the blind spot rather than filling it.
+    """
+    if not sim:
+        return None
+    scen = {s["id"]: s for s in sim.get("data", {}).get("scenarios", [])}
+    rows, lo_all, hi_all = [], None, None
+    for sid, s in scen.items():
+        tp = s.get("terminal_percentiles") or {}
+        if not tp:
+            continue
+        rows.append({
+            "scenario": sid, "label": s.get("label", ""),
+            "p5": tp.get("p5"), "p50": tp.get("p50"), "p95": tp.get("p95"),
+        })
+        lo_all = tp["p5"] if lo_all is None else min(lo_all, tp["p5"])
+        hi_all = tp["p95"] if hi_all is None else max(hi_all, tp["p95"])
+    if not rows:
+        return None
+    r_lo, r_hi = float(interval_95[0]), float(interval_95[1])
+    outside = [r["scenario"] for r in rows
+               if r["p95"] is not None and r["p95"] > r_hi]
+
+    # The span across ALL scenarios is a union and is wider than any single
+    # scenario by construction, so quoting it against one interval overstates
+    # the gap. The like-for-like comparison is the baseline scenario alone:
+    # same engine, same horizon, no crisis assumption layered on.
+    base = next((r for r in rows if r["scenario"] == "baseline"), None)
+    fair = None
+    if base and base["p5"] is not None and base["p95"] is not None:
+        bw = base["p95"] - base["p5"]
+        rw = r_hi - r_lo
+        fair = {
+            "note": ("Like-for-like: the baseline scenario carries no crisis "
+                     "assumption, so this comparison isolates the width "
+                     "disagreement from the regime disagreement."),
+            "baseline_90pct_width_usd": round(bw, 2),
+            "regression_95pct_width_usd": round(rw, 2),
+            "ratio": round(bw / rw, 2) if rw else None,
+            "caveat": ("Not a strict like-for-like either: p5-p95 covers 90% "
+                       "of the scenario distribution while the regression "
+                       "band covers 95%, so the regression interval is being "
+                       "flattered here and the real gap is wider than the "
+                       "ratio shows."),
+        }
+    return {
+        "baseline_comparison": fair,
+        "basis": "scenario simulation (regime-specific), NOT this regression",
+        "scenarios": rows,
+        "scenario_span_95": [round(lo_all, 2), round(hi_all, 2)],
+        "regression_interval_95": [round(r_lo, 2), round(r_hi, 2)],
+        "upside_not_covered_usd": round(max(0.0, hi_all - r_hi), 2),
+        "downside_not_covered_usd": round(max(0.0, r_lo - lo_all), 2),
+        "scenarios_whose_p95_exceeds_the_regression_interval": outside,
+        "reading": (
+            "The regression interval is estimated from residuals of a sample "
+            "that is 98.3% free of this regime, so it understates how wide "
+            "the current distribution is. Where these disagree, the scenarios "
+            "describe the regime and the regression does not."
+        ),
+    }
+
+
 PRIMARY_TARGET = "fwd_ret_4w"
 
 
@@ -106,12 +222,40 @@ class ForecastEngine(Engine):
 
         primary = horizons[PRIMARY_TARGET]
 
+        # Load the scenario simulation so the regime blind spot can be SIZED
+        # rather than merely declared. Absent is fine — it just means the
+        # comparison cannot be shown this run.
+        sim = None
+        sim_path = DATA_DIR / "simulation_results.json"
+        if sim_path.exists():
+            try:
+                sim = json.loads(sim_path.read_text())
+                if sim.get("status") != "success":
+                    sim = None
+            except Exception:                              # noqa: BLE001
+                sim = None
+
+        regime = _regime_context(sim, primary["interval_95"])
+
         warnings.append(
             "Model estimated on 2011-2026 data WITHOUT a geopolitical "
             "feature — the active Hormuz closure regime is outside the "
             "estimation sample. Treat the point forecast as a fundamentals "
-            "baseline, not a regime-aware prediction."
+            "baseline, not a regime-aware prediction. A geopolitical "
+            "regressor was tried and measured: not estimable (14 of 802 "
+            "weeks, 3 distinct values, t=-0.59) — see "
+            "model.geopolitical_feature."
         )
+        if regime and regime["upside_not_covered_usd"] > 0:
+            warnings.append(
+                f"The 95% interval tops out at "
+                f"${regime['regression_interval_95'][1]:,.2f} while the "
+                f"platform's own scenarios reach "
+                f"${regime['scenario_span_95'][1]:,.2f} — "
+                f"${regime['upside_not_covered_usd']:,.2f} of modelled upside "
+                f"sits outside this interval. Scenarios exceeding it: "
+                f"{', '.join(regime['scenarios_whose_p95_exceeds_the_regression_interval'])}."
+            )
         if m["staleness_days"] > 5:
             warnings.append(
                 f"Anchor price is {m['staleness_days']}d old "
@@ -130,8 +274,14 @@ class ForecastEngine(Engine):
             "interval_68": primary["interval_68"],
             "interval_95": primary["interval_95"],
             "horizons": horizons,
+            # Structural, not a prose warning: a reader or a downstream
+            # consumer can branch on this rather than parsing English.
+            "regime_aware": False,
+            "regime_context": regime,
             "model": {
-                "type": "OLS, standardized features, per-horizon fits",
+                "type": "OLS, standardized features, per-horizon fits "
+                        "(fundamentals only — no geopolitical term)",
+                "geopolitical_feature": GEO_FEATURE_DIAGNOSTIC,
                 "n_weeks": n,
                 "r_squared": primary["r_squared"],
                 "residual_sd_4w": primary["residual_sd"],
