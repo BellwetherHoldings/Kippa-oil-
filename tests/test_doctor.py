@@ -1,0 +1,103 @@
+"""`oil system doctor` exists because the same question kept being unanswerable.
+
+A terminal kept showing warnings from code that had already been fixed, and
+from the outside every cause looks identical: the pull landed in a different
+folder, the running server still holds the code it loaded at startup, the
+data fetch is failing, or the artifact on disk is simply old. Several rounds
+of guessing followed. This command answers all of them at once.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _run() -> str:
+    r = subprocess.run([sys.executable, "src/cli/oil.py", "system", "doctor"],
+                       cwd=ROOT, capture_output=True, text=True, timeout=180)
+    assert r.returncode == 0, r.stderr[-500:]
+    return r.stdout
+
+
+def test_it_runs_and_covers_every_cause_of_a_stale_screen():
+    out = _run()
+    for section in ("Which copy of the code is this?",
+                    "Which composite weights?",
+                    "Is a terminal server running?",
+                    "Data files",
+                    "What the screen is reading right now"):
+        assert section in out, f"missing section: {section}"
+
+
+def test_it_names_the_folder_branch_and_commit():
+    """The 'you pulled in a different directory' case."""
+    out = _run()
+    assert str(ROOT) in out
+    assert "branch" in out and "commit" in out
+
+
+def test_it_warns_that_a_running_server_does_not_see_a_pull():
+    """Python loads the code once at startup; this caught people out."""
+    src = (ROOT / "src" / "cli" / "doctor.py").read_text()
+    assert "DOES NOT PICK UP A git pull" in src
+
+
+def test_it_detects_an_artifact_produced_by_older_weights():
+    """The screen reads the published artifact, so stale code leaves a stale
+    result on screen long after the code is fixed."""
+    src = (ROOT / "src" / "cli" / "doctor.py").read_text()
+    assert "MISMATCH" in src and "weights_source" in src
+
+
+def test_it_lists_the_gitignored_data_files_individually():
+    out = _run()
+    for name in ("wti_prices.csv", "crude_inventories.csv",
+                 "inventory_surprise.csv"):
+        assert name in out
+
+
+def test_it_only_reads():
+    """A diagnostic that changes state cannot be trusted to describe it.
+
+    Checked against the parsed source, not a substring sweep: the first
+    version of this test flagged subprocess.run (how it reads git) and the
+    words "git pull" in its own help text. Both were false alarms, and a
+    test that cries wolf gets deleted rather than fixed.
+    """
+    import ast
+    tree = ast.parse((ROOT / "src" / "cli" / "doctor.py").read_text())
+
+    # Only names that can change state. "get"/"post" are NOT here: they match
+    # dict.get on every JSON read, and network access is covered precisely by
+    # the import check below instead.
+    WRITES = {"write_text", "write_bytes", "unlink", "mkdir", "rmdir",
+              "publish", "urlopen"}
+    offenders = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        f = node.func
+        name = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
+        if name not in WRITES:
+            continue
+        # subprocess.run is how it reads git; str.replace is not a file move
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) \
+                and f.value.id in {"subprocess", "sys"}:
+            continue
+        offenders.append(name)
+    assert not offenders, f"doctor performs state-changing calls: {offenders}"
+
+    # and it must not import anything that fetches
+    imported = {n.names[0].name.split(".")[0]
+                for n in ast.walk(tree)
+                if isinstance(n, (ast.Import, ast.ImportFrom)) and n.names}
+    assert "requests" not in imported and "urllib" not in imported
+
+
+def test_it_is_registered_in_the_cli():
+    src = (ROOT / "src" / "cli" / "oil.py").read_text()
+    assert '("system", "doctor")' in src

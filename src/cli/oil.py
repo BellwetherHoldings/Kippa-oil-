@@ -126,6 +126,11 @@ def _impact_scoring_all():
                   f"will report it as not present")
 
 
+def _doctor(arg=None):
+    from src.cli import doctor
+    doctor.main()
+
+
 def _signal_run(arg=None):
     _data_pull()
     print()
@@ -521,6 +526,7 @@ def _lucid_rules(arg=None):
 COMMANDS = {
     ("data", "pull"): _data_pull,
     ("data", "quality"): _data_quality,
+    ("system", "doctor"): _doctor,
     ("signal", "run"): _signal_run,
     ("signal", "show"): _signal_show,
     ("signal", "log"): _signal_log,
