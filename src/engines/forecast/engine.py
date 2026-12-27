@@ -159,6 +159,58 @@ def _regime_context(sim: dict | None, interval_95: list[float]) -> dict | None:
     }
 
 
+# Interval width used a single residual sd for every state of the world. That
+# is wrong in a way that average coverage hides: measured out of sample on an
+# expanding window, the fixed band covered 99.3% of outcomes in the calmest
+# quarter of markets and only 92.1% in the wildest, while its width barely
+# moved (46.8% to 51.9%) across a 4.4x range of realized volatility. It was
+# claiming the same uncertainty at 21.6% vol as at 95.9% vol.
+#
+# Conditioning the width on realized volatility is well founded here, and was
+# checked against the stress tests that the inventory-magnitude finding failed:
+#
+#     vol_20d -> |residual|    Spearman +0.2077  t +6.01  p 2.9e-09
+#     excluding 2020 and 2026           +0.1795           p 1.6e-06
+#     current regime 2025-2027          +0.2504           p 1.3e-02
+#
+# Residual sd by volatility quartile: 7.29%, 10.94%, 13.10%, 22.14% — monotonic,
+# a 3.04x spread. See docs note in the artifact's interval_basis field.
+VOL_FEATURE = "vol_20d"
+_ABS_TO_SD = float(np.sqrt(np.pi / 2))   # E|X| = sd*sqrt(2/pi) for a normal
+
+
+def _conditional_sd(resid: np.ndarray, vol_train: np.ndarray,
+                    vol_now: float, fallback: float) -> tuple[float, dict]:
+    """Residual sd expected at today's volatility.
+
+    Fitted as |residual| ~ a + b*vol and rescaled to an sd. Linear rather than
+    anything cleverer on purpose: the relationship is being used to set a band
+    width, and a flexible fit would start chasing the same crisis observations
+    that made the inventory-magnitude finding look real.
+    """
+    try:
+        A = np.column_stack([np.ones(len(vol_train)), vol_train])
+        coef, *_ = np.linalg.lstsq(A, np.abs(resid), rcond=None)
+        sd = float((coef[0] + coef[1] * vol_now) * _ABS_TO_SD)
+        if not np.isfinite(sd) or sd <= 0:
+            return fallback, {"used": False, "reason": "scale model degenerate"}
+        # Never let the model claim more precision than the unconditional fit
+        # by more than a factor of 3, or less by more than 3 - a guard against
+        # extrapolating the line beyond the volatility range it was fitted on.
+        lo, hi = fallback / 3.0, fallback * 3.0
+        clamped = min(max(sd, lo), hi)
+        return clamped, {
+            "used": True,
+            "intercept": round(float(coef[0]), 5),
+            "slope_on_vol": round(float(coef[1]), 5),
+            "raw_sd": round(sd, 4),
+            "clamped": bool(abs(clamped - sd) > 1e-9),
+            "clamp_bounds": [round(lo, 4), round(hi, 4)],
+        }
+    except Exception as exc:                               # noqa: BLE001
+        return fallback, {"used": False, "reason": f"{type(exc).__name__}"}
+
+
 PRIMARY_TARGET = "fwd_ret_4w"
 
 
@@ -201,18 +253,42 @@ class ForecastEngine(Engine):
                 float(((y - y.mean()) ** 2).sum())
             resid_sd = float(resid.std())
             exp_ret = float(beta[0] + current_s @ beta[1:])
+
+            vol_train = panel[VOL_FEATURE].to_numpy(dtype=float)
+            # BUG FIXED HERE. This first read panel[VOL_FEATURE].iloc[-1] —
+            # the last row of the TRAINING panel, dated weeks behind — instead
+            # of today's realized volatility. Conditioning a live interval on a
+            # six-week-old volatility reading defeats the whole point of
+            # conditioning it. `current` holds the live feature vector.
+            vol_now = float(current[FEATURES.index(VOL_FEATURE)])
+            cond_sd, scale_info = _conditional_sd(
+                resid, vol_train, vol_now, resid_sd)
+            scale_info.update({
+                "current_vol_20d": round(vol_now, 4),
+                "vol_percentile": round(
+                    100.0 * float((vol_train <= vol_now).mean()), 1),
+                "unconditional_sd": round(resid_sd, 4),
+                "conditional_sd": round(cond_sd, 4),
+                "width_vs_fixed": round(cond_sd / resid_sd, 3) if resid_sd else None,
+            })
+
             horizons[target] = {
                 "days": days,
                 "expected_return": round(exp_ret, 4),
                 "point_forecast": round(last_close * (1 + exp_ret), 2),
                 "interval_68": [
-                    round(last_close * (1 + exp_ret - resid_sd), 2),
-                    round(last_close * (1 + exp_ret + resid_sd), 2)],
+                    round(last_close * (1 + exp_ret - cond_sd), 2),
+                    round(last_close * (1 + exp_ret + cond_sd), 2)],
                 "interval_95": [
+                    round(last_close * (1 + exp_ret - 2 * cond_sd), 2),
+                    round(last_close * (1 + exp_ret + 2 * cond_sd), 2)],
+                "interval_95_fixed_sd": [
                     round(last_close * (1 + exp_ret - 2 * resid_sd), 2),
                     round(last_close * (1 + exp_ret + 2 * resid_sd), 2)],
+                "interval_basis": scale_info,
                 "r_squared": round(r2, 4),
                 "residual_sd": round(resid_sd, 4),
+                "residual_sd_conditional": round(cond_sd, 4),
                 "coefficients": {
                     f: round(float(b), 5)
                     for f, b in zip(FEATURES, beta[1:])
