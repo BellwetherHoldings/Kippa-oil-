@@ -1,0 +1,52 @@
+{
+  "_schema": "Commodities the platform can build an inventory-surprise panel for. Declarative so adding one is a config change, not an engine change. EVERY entry was fetch-tested from this container on 2026-12-27; row counts are what came back.",
+  "_warning": "Presence here does NOT mean a commodity has a validated signal. It means its data loads. Validation is measured separately in research/multi_commodity_edge_2026-12-27.md and nothing here feeds the composite.",
+  "commodities": {
+    "crude": {
+      "label": "WTI crude oil",
+      "stocks_series": "PET.WCSSTUS1.W",
+      "stocks_units": "thousand barrels",
+      "price_series": "PET.RWTC.D",
+      "price_units": "$/bbl",
+      "rows_stocks": 2308,
+      "is_platform_primary": true
+    },
+    "natural_gas": {
+      "label": "Henry Hub natural gas",
+      "stocks_series": "NG.NW2_EPG0_SWO_R48_BCF.W",
+      "stocks_units": "Bcf",
+      "price_series": "NG.RNGWHHD.D",
+      "price_units": "$/MMBtu",
+      "rows_stocks": 886,
+      "is_platform_primary": false
+    },
+    "distillate": {
+      "label": "Distillate fuel oil (diesel)",
+      "stocks_series": "PET.WDISTUS1.W",
+      "stocks_units": "thousand barrels",
+      "price_series": "PET.EMD_EPD2D_PTE_NUS_DPG.W",
+      "price_units": "$/gal",
+      "rows_stocks": 2308,
+      "is_platform_primary": false
+    },
+    "gasoline": {
+      "label": "Finished motor gasoline",
+      "stocks_series": "PET.WGTSTUS1.W",
+      "stocks_units": "thousand barrels",
+      "price_series": "PET.EMM_EPM0_PTE_NUS_DPG.W",
+      "price_units": "$/gal",
+      "rows_stocks": 1929,
+      "is_platform_primary": false
+    },
+    "propane": {
+      "label": "Propane / propylene",
+      "stocks_series": "PET.WPRSTUS1.W",
+      "stocks_units": "thousand barrels",
+      "price_series": null,
+      "price_units": null,
+      "rows_stocks": 1505,
+      "is_platform_primary": false,
+      "note": "No price series wired; stocks only, so it cannot be return-tested yet."
+    }
+  }
+}

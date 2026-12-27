@@ -38,8 +38,9 @@
     {
       "id": "multi-commodity",
       "title": "Expand to natural gas, refined products, and other commodities",
-      "status": "idea",
-      "doc_ref": "018 commodity expansion"
+      "status": "in_progress",
+      "doc_ref": "018 commodity expansion",
+      "note": "Commodities are now configuration (config/commodities.json) with the surprise computation REUSED so results are comparable. Four panels build: crude, natural gas, distillate, gasoline. MEASURED result: product inventory surprises predict product RETAIL prices (gasoline IC -0.179, distillate -0.127, surviving Bonferroni over 8 pre-registered tests, autocorrelation correction and a prior-crude-move control) where crude surprises do not predict crude. But EIA retail survey prices are NOT tradable, so this is fuel-cost forecasting, not a trading signal. Next step is wholesale/futures product prices (RBOB, ULSD), not in the free EIA API. Nothing wired into the composite."
     },
     {
       "id": "sdk-clients",
