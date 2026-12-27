@@ -121,3 +121,9 @@ src/
 ## License
 
 Proprietary
+
+## Running it
+
+- **Mac:** [docs/RUNNING_ON_MAC.md](docs/RUNNING_ON_MAC.md) — double-click `Start-Kippa-Mac.command`, or four commands in Terminal.
+- **Windows:** double-click `Start-Kippa-Windows.bat`.
+- The screen is local, read-only, and cannot place orders. It refreshes its own data every 30 minutes.
