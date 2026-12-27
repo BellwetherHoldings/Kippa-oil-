@@ -154,11 +154,22 @@ def test_europe_is_not_reported_as_missing_when_it_is_covered(art):
 
 # --------------------------------------------- the composite is untouched
 
-def test_it_does_not_feed_the_composite(art):
-    assert art["feeds_the_composite"] is False
-    assert "ADDITIVE" in art["relationship_to_macro_conditions"]
+def test_it_now_feeds_the_composite_as_macro_impact():
+    """This asserted the opposite until weights v5. The owner switched the
+    composite onto the doc-specified roll-ups on 2026-12-27, so macro_impact
+    replaced macro_conditions. The property worth holding is no longer
+    'stays out' but 'is declared, and only counted when measured'."""
+    import json as _json
+    w = _json.loads((ROOT / "config" / "weights.json").read_text())
+    assert w["version"] >= 5
+    assert "macro_impact" in w["weights"]
+    assert "macro_conditions" not in w["weights"]
     comp = (ROOT / "src" / "engines" / "scoring" / "composite_signal.py").read_text()
-    assert "macro_intelligence" not in comp
+    assert 'if "macro_impact" in weights:' in comp, (
+        "the component must be conditional on the weights file, so reverting "
+        "is one edit")
+    assert "NOT MEASURED" in comp, (
+        "an unmeasured roll-up must be excluded, never counted as neutral")
 
 
 def test_the_original_macro_engine_still_publishes_its_own_artifact():

@@ -145,15 +145,24 @@ def test_a_missing_artifact_yields_null_not_zero(monkeypatch):
 
 # ------------------------------------------- the composite is untouched
 
-def test_neither_feeds_the_composite(supply, sent):
-    assert supply["feeds_the_composite"] is False
-    assert sent["feeds_the_composite"] is False
-    assert "ADDITIVE" in supply["relationship_to_stress_score"]
-    assert "ADDITIVE" in sent["relationship_to_sentiment_signal"]
+def test_both_now_feed_the_composite_and_the_strait_is_not_tripled(supply):
+    """These asserted the opposite until weights v5, when the owner switched
+    the composite onto the doc roll-ups.
+
+    The property that matters now is the one that could silently corrupt the
+    signal: supply must contribute market_impact_ex_transport, NOT
+    market_impact. geopolitical_risk already scores chokepoint volume loss
+    and chokepoint_capacity carries its trend, so the full roll-up would
+    count the same strait three times."""
+    import json as _json
+    w = _json.loads((ROOT / "config" / "weights.json").read_text())["weights"]
+    assert "supply_chain_impact" in w and "sentiment_impact" in w
+    assert "supply_chain_stress" not in w and "market_sentiment" not in w
     comp = (ROOT / "src" / "engines" / "scoring" / "composite_signal.py").read_text()
-    for mod in ("supply_chain.impact", "market_sentiment.impact",
-                "supply_chain_impact", "sentiment_impact"):
-        assert mod not in comp
+    assert '"market_impact_ex_transport"' in comp
+    assert '"market_impact",\n' not in comp.split("_impact_component(")[-1][:400]
+    ex = supply["scores"]["market_impact_ex_transport"]
+    assert ex["measured"] and "transportation_efficiency" not in ex["from_sources"]
 
 
 def test_the_original_engines_still_publish_unchanged():

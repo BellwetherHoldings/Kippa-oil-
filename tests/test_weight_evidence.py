@@ -72,14 +72,25 @@ def test_the_weight_change_was_an_owner_decision_with_its_reason_recorded():
     must be recorded as a DECISION with an honest reason, not presented as an
     improvement the evidence supports — because it is not one."""
     w = json.loads(WEIGHTS.read_text())
-    assert w["weights"]["inventory_surprise"] == 0.13
     assert sum(w["weights"].values()) == pytest.approx(1.0, abs=1e-9)
-    entry = w["changelog"][-1]
-    assert entry["version"] == 4
-    assert entry["decided_by"] == "owner"
+    # v4 cut inventory to 13%; v5 retired it as a separate component, its data
+    # now reaching the composite through supply_chain_impact. Both were owner
+    # decisions and both must carry an honest rationale.
+    by_version = {c["version"]: c for c in w["changelog"] if "version" in c}
+    v4 = by_version[4]
+    assert v4["decided_by"] == "owner"
     assert "NOT because the change can be shown to improve the signal" in \
-        entry["rationale"]
-    assert entry["breaks_history"].startswith("YES")
+        v4["rationale"]
+    assert v4["breaks_history"].startswith("YES")
+    if w["version"] >= 5:
+        v5 = by_version[5]
+        assert v5["decided_by"] == "owner"
+        assert v5["breaks_history"].startswith("YES")
+        assert "no_backtest_exists" in v5, (
+            "a composition with no history must say so")
+        assert "inventory_surprise" not in w["weights"]
+        assert "inventory_is_not_gone" in v5, (
+            "retiring a component must say where its data went")
 
 
 def test_the_disruption_budget_was_not_quietly_inflated():
@@ -87,10 +98,14 @@ def test_the_disruption_budget_was_not_quietly_inflated():
     was SPLIT when chokepoint came online, not grown. A proportional spread of
     the freed weight across all six would have pushed it to 0.3526 — an
     unrequested design change."""
-    w = json.loads(WEIGHTS.read_text())["weights"]
+    cfg = json.loads(WEIGHTS.read_text())
+    w = cfg["weights"]
+    # Held across both v4 and v5: the disruption budget is SPLIT between these
+    # two, never grown. v5 changed four other components and left it alone.
     assert w["geopolitical_risk"] + w["chokepoint_capacity"] == pytest.approx(0.30)
     assert w["geopolitical_risk"] == 0.18 and w["chokepoint_capacity"] == 0.12
-    note = json.loads(WEIGHTS.read_text())["changelog"][-1]["redistribution_note"]
+    note = next(c["redistribution_note"] for c in cfg["changelog"]
+                if c.get("version") == 4)
     assert "0.3526" in note and "nobody asked for" in note
 
 

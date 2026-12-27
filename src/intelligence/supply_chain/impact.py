@@ -224,6 +224,32 @@ def build(today: date | None = None) -> dict[str, Any]:
     else:
         s["operational_severity"] = _un("no physical score available")
 
+    # A COMPOSITE-SAFE VARIANT. market_impact includes transportation
+    # efficiency, but geopolitical_risk already scores chokepoint volume loss
+    # through its rubric and chokepoint_capacity carries the trend tilt. Using
+    # the full market_impact as a composite input would count the same strait
+    # three times — the hazard this repository already named "defect 7" and
+    # solved once with hormuz_level_in_geo(). This variant drops transport so
+    # the composite can use it without that.
+    ex = {k: v for k, v in inputs.items() if k != "transportation_efficiency"} \
+        if inputs else {}
+    if ex:
+        bull = 0.0
+        for k, v in ex.items():
+            bull += (100.0 - v) if k in ("supply_availability",
+                                         "infrastructure_resilience") else v
+        s["market_impact_ex_transport"] = _s(
+            bull / len(ex),
+            "market_impact with transportation efficiency REMOVED, for use as "
+            "a composite input: geopolitical_risk already carries chokepoint "
+            "volume loss and chokepoint_capacity carries its trend, so "
+            "including transport here would count the same strait three "
+            "times.",
+            sorted(ex))
+    else:
+        s["market_impact_ex_transport"] = _un(
+            "no physical score available to combine")
+
     measured = [k for k in SCORES if s[k]["measured"]]
     return {
         "as_of": today.isoformat(),

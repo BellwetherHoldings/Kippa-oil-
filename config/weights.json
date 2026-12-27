@@ -1,15 +1,14 @@
 {
   "_schema": "Composite signal weights (docs/006_Scoring_System.md). This file is version-controlled: every weight change is a reviewed commit with its evidence, never an automatic update (human oversight invariant). The composite engine loads these over its built-in defaults.",
-  "version": 4,
+  "version": 5,
   "effective_date": "2026-12-27",
   "weights": {
     "geopolitical_risk": 0.18,
     "chokepoint_capacity": 0.12,
-    "inventory_surprise": 0.13,
-    "price_momentum": 0.1036,
-    "supply_chain_stress": 0.1814,
-    "market_sentiment": 0.1555,
-    "macro_conditions": 0.1295
+    "supply_chain_impact": 0.26,
+    "sentiment_impact": 0.16,
+    "macro_impact": 0.13,
+    "price_momentum": 0.15
   },
   "evidence": {
     "source": "data/backtest_report.json; re-measured 2026-12-27",
@@ -66,6 +65,27 @@
       "breaks_history": "YES. Every composite computed under v3 is a different statistic from every one computed under v4. See comparable_to_history in data/composite_signal.json.",
       "see": "research/inventory_weight_2026-12-27.md",
       "redistribution_note": "geopolitical_risk and chokepoint_capacity were deliberately EXCLUDED from the redistribution. They form a declared 0.30 'disruption budget' that was split between them when chokepoint_capacity was introduced, not inflated. A proportional spread across all six would have raised that budget to 0.3526 \u2014 a design change nobody asked for, and one that a test (test_weights_include_capacity_and_still_sum_to_one) correctly caught."
+    },
+    {
+      "version": 5,
+      "date": "2026-12-27",
+      "decided_by": "owner",
+      "change": "composite switched onto the doc-specified impact roll-ups. supply_chain_stress and inventory_surprise replaced by supply_chain_impact; market_sentiment by sentiment_impact; macro_conditions by macro_impact. 7 components -> 6.",
+      "geopolitical_deliberately_unchanged": "docs/019 impact scoring measures SEVERITY on seven dimensions and does not produce a direction. crude_direction is recorded for only 3 of 9 events, and one of those not recorded \u2014 us-iran-qatar-talks, a possible REOPENING \u2014 is bearish while the rest are bullish. Driving a composite from severity alone would make a reopening look like a closure. geopolitical_risk remains the directional source.",
+      "double_counting_avoided": "supply_chain_impact uses market_impact_ex_transport, not market_impact. geopolitical_risk already scores chokepoint volume loss through its rubric and chokepoint_capacity carries the trend tilt, so including transportation efficiency would count the same strait three times \u2014 the hazard already named defect 7 here.",
+      "inventory_is_not_gone": "inventory_surprise is no longer a separate component because it is an input to supply_chain_impact's inventory_pressure score. The data still drives the composite; it arrives through the supply chain roll-up rather than alongside it.",
+      "breaks_history": "YES, and more severely than v4. The component SET changes, not just the weights. Every composite under v4 or earlier is a different statistic.",
+      "no_backtest_exists": "The new roll-ups have days of history, not years, so this composition CANNOT be backtested. That is the known cost of building to the documents first; artifact-history is accumulating the inputs daily.",
+      "reversing_it": "restore the v4 weights block. The composite includes a component only when weights.json declares it, so the composition is selected by this file."
     }
-  ]
+  ],
+  "superseded_v4_weights": {
+    "geopolitical_risk": 0.18,
+    "chokepoint_capacity": 0.12,
+    "inventory_surprise": 0.13,
+    "price_momentum": 0.1036,
+    "supply_chain_stress": 0.1814,
+    "market_sentiment": 0.1555,
+    "macro_conditions": 0.1295
+  }
 }

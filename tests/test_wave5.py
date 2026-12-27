@@ -70,9 +70,22 @@ def test_weights_load_from_config_and_sum_to_one():
     assert sum(WEIGHTS.values()) == pytest.approx(1.0)
 
 
-def test_weights_reflect_backtest_evidence():
-    # backtest: inventory predictive, momentum not → weights must rank so
-    assert WEIGHTS["inventory_surprise"] > WEIGHTS["price_momentum"]
+def test_weights_do_not_rest_on_the_retracted_evidence():
+    """This asserted inventory_surprise > price_momentum "because the
+    backtest shows inventory predictive". That finding was LOOKAHEAD
+    CONTAMINATED: it entered on the EIA period date rather than publication,
+    giving IC +0.131 where the correct alignment gives -0.027. It was
+    retracted on 2026-12-27 and inventory_surprise is no longer a separate
+    component at all — its data reaches the composite through
+    supply_chain_impact's inventory_pressure score.
+
+    The property worth holding is that the weights never again claim
+    evidential support they do not have."""
+    cfg = json.loads((REPO_ROOT / "config" / "weights.json").read_text())
+    ev = cfg["evidence"]
+    assert "CORRECTION_2026-12-27" in ev, "the correction must stay on record"
+    assert "JUDGEMENT, not an optimisation" in ev["weights_are_therefore"]
+    assert abs(sum(cfg["weights"].values()) - 1.0) < 1e-9
 
 
 def test_weights_config_carries_evidence_and_changelog():

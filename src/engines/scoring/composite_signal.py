@@ -90,6 +90,11 @@ EXPECTED_LAG_DAYS = {
     "supply_chain_stress": 12,  # weekly EIA series
     "market_sentiment": 12,     # COT published Friday for prior Tuesday
     "macro_conditions": 6,      # daily FRED series with short lags
+    # v5 roll-ups. Each inherits the cadence of its SLOWEST meaningful input,
+    # not its fastest: a roll-up is only as current as the series that lags.
+    "supply_chain_impact": 12,  # weekly EIA series underneath
+    "sentiment_impact": 12,     # COT, published Friday for prior Tuesday
+    "macro_impact": 8,          # mixed daily/monthly FRED
 }
 CONFIDENCE_FLOOR = 0.2
 
@@ -184,6 +189,17 @@ def _previous_component_set() -> set[str] | None:
         out = {c.get("component") for c in comps if isinstance(c, dict)}
         return {c for c in out if c} or None
     return None
+
+
+def _days_since(iso: str | None) -> int:
+    """Age of an ISO date in days; 999 when absent or unparseable, so a
+    missing date is treated as maximally stale rather than as fresh."""
+    if not iso:
+        return 999
+    try:
+        return (date.today() - date.fromisoformat(str(iso)[:10])).days
+    except ValueError:
+        return 999
 
 
 def hormuz_level_in_geo(geo_data: dict) -> bool:
@@ -412,6 +428,75 @@ class CompositeSignalEngine(Engine):
             })
             evidence.extend(macro.evidence)
             warnings.extend(macro.warnings)
+
+        # -- doc-specified impact roll-ups (weights v5) ----------------------
+        # One DIRECTIONAL roll-up per intelligence system, as docs 020, 021
+        # and 023 specify. Each replaces the single scalar that system used
+        # to contribute. Included only when config/weights.json declares
+        # them, so the composition is selected by the weights file and
+        # switching back is one edit.
+        def _impact_component(name: str, artifact: str, field: str,
+                              label: str, detail_fn) -> None:
+            path = DATA_DIR / f"{artifact}.json"
+            if not path.exists():
+                warnings.append(f"{name} declared in weights but "
+                                f"{artifact}.json is absent — excluded.")
+                return
+            try:
+                raw = json.loads(path.read_text())
+            except Exception as exc:                       # noqa: BLE001
+                warnings.append(f"{name} unreadable ({type(exc).__name__}) "
+                                f"— excluded.")
+                return
+            if raw.get("status") != "success":
+                warnings.append(f"{name} last run did not succeed — excluded.")
+                return
+            d = raw.get("data") or {}
+            sc = ((d.get("scores") or d.get("impact") or {})
+                  .get(field) or {})
+            if not sc.get("measured") or sc.get("score") is None:
+                warnings.append(
+                    f"{name} is declared but {field} is NOT MEASURED "
+                    f"({sc.get('basis', 'no reason given')[:70]}) — excluded "
+                    f"rather than counted as neutral.")
+                return
+            # 0-100 where 50 is neutral -> -1..+1
+            sig = _clip((float(sc["score"]) - 50.0) / 50.0)
+            as_of = d.get("as_of")
+            stale = _days_since(as_of) if as_of else 999
+            components.append({
+                "component": name,
+                "signal": round(sig, 3),
+                "as_of": as_of,
+                "staleness_days": stale,
+                "confidence": _freshness_confidence(name, stale),
+                "detail": detail_fn(d, sc),
+            })
+
+        if "supply_chain_impact" in weights:
+            _impact_component(
+                "supply_chain_impact", "supply_chain_impact",
+                "market_impact_ex_transport", "supply",
+                lambda d, sc: (
+                    f"doc 020 roll-up {sc['score']:.0f}/100 from "
+                    f"{len(sc['from_sources'])} physical scores, transport "
+                    f"excluded so the strait is not counted twice"))
+        if "sentiment_impact" in weights:
+            _impact_component(
+                "sentiment_impact", "sentiment_impact",
+                "overall_market_sentiment", "sentiment",
+                lambda d, sc: (
+                    f"doc 021 roll-up {sc['score']:.0f}/100 from "
+                    f"{len(sc['from_sources'])} directional scores; "
+                    f"magnitudes excluded"))
+        if "macro_impact" in weights:
+            _impact_component(
+                "macro_impact", "macro_intelligence",
+                "overall_macroeconomic_impact", "macro",
+                lambda d, sc: (
+                    f"doc 023 roll-up {sc['score']:.0f}/100 from "
+                    f"{len(sc.get('from_scores') or [])} of 7 scores, "
+                    f"{len(d.get('categories_measured', []))}/9 categories"))
         else:
             warnings.append(
                 f"macro_conditions failed and was excluded: {macro.error}")
@@ -421,6 +506,41 @@ class CompositeSignalEngine(Engine):
                 "Fewer than two components available — refusing to emit a "
                 "single-signal verdict (anti-pattern)."
             )
+
+        # -- the weights file selects the composition -------------------------
+        # A component that is built but carries no weight is EXCLUDED, and
+        # said so. This is what makes switching composition a one-file edit
+        # and reversing it the same: weights v4 lists inventory_surprise and
+        # supply_chain_stress, v5 lists supply_chain_impact instead, and the
+        # engine follows. Dropping them silently would let a composition
+        # change look like a weight change.
+        undeclared = [c["component"] for c in components
+                      if c["component"] not in weights]
+        if undeclared:
+            components = [c for c in components
+                          if c["component"] in weights]
+            warnings.append(
+                f"{len(undeclared)} component(s) built but not declared in "
+                f"{weights_source} and therefore EXCLUDED: "
+                f"{', '.join(sorted(undeclared))}. Their inputs may still "
+                f"reach the composite through another component — "
+                f"inventory_surprise, for instance, feeds "
+                f"supply_chain_impact's inventory_pressure score."
+            )
+        declared_missing = [k for k in weights
+                            if k not in {c["component"] for c in components}]
+        if declared_missing:
+            warnings.append(
+                f"{len(declared_missing)} component(s) declared in "
+                f"{weights_source} but NOT PRESENT this run: "
+                f"{', '.join(sorted(declared_missing))}. The composite is "
+                f"running on less than its declared composition."
+            )
+
+        if len(components) < 2:
+            raise ValueError(
+                "Fewer than two declared components available — refusing to "
+                "emit a single-signal verdict (anti-pattern).")
 
         # -- aggregate (doc 006: weighted, normalized, explainable) -----------
         total_w = sum(
@@ -445,9 +565,27 @@ class CompositeSignalEngine(Engine):
         # no downstream reader — Discord embed, signal log, report table —
         # can silently compare across a composition change.
         present = {c["component"] for c in components}
+        # A benchmark component the CURRENT weights no longer declare has not
+        # gone missing — it has been retired by a composition change, which
+        # the weights-version guard below already announces. Only a declared
+        # benchmark that failed to arrive counts as missing here. Before this,
+        # weights[c] raised KeyError the moment v5 retired inventory_surprise:
+        # the comparability guard could not survive the very change it exists
+        # to detect.
         missing_benchmark = [
-            c for c in self.BENCHMARK_COMPONENTS if c not in present
+            c for c in self.BENCHMARK_COMPONENTS
+            if c in weights and c not in present
         ]
+        retired_benchmark = [
+            c for c in self.BENCHMARK_COMPONENTS if c not in weights
+        ]
+        if retired_benchmark:
+            warnings.append(
+                f"benchmark component(s) retired by this weights version: "
+                f"{', '.join(sorted(retired_benchmark))}. Comparability with "
+                f"history rests on the weights-version boundary below, not on "
+                f"their presence."
+            )
         excluded_weight = round(
             sum(weights[c] for c in missing_benchmark), 3
         )
