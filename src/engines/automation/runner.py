@@ -86,6 +86,20 @@ def _step_news_sentiment() -> None:
           f"({d['items_with_sentiment_terms']} scoring items) — research only")
 
 
+def _step_supply_impact() -> None:
+    """Doc 020: seven physical-system scores. Additive."""
+    from src.intelligence.supply_chain.impact import publish
+    d = publish()
+    print(f"  supply impact: {len(d['scores_measured'])}/7 scores")
+
+
+def _step_sentiment_impact() -> None:
+    """Doc 021: seven sentiment scores, long and short separated. Additive."""
+    from src.intelligence.market_sentiment.impact import publish
+    d = publish()
+    print(f"  sentiment impact: {len(d['scores_measured'])}/7 scores")
+
+
 def _step_macro_intelligence() -> None:
     """Doc 023: nine categories, seven impact scores. Additive; the composite's
     macro_conditions input is untouched."""
@@ -148,6 +162,8 @@ STEPS: dict[str, Callable[[], None]] = {
     "data_pull": _step_data_pull,
     "capture_signal": _step_capture_signal,
     "news_sentiment": _step_news_sentiment,
+    "supply_impact": _step_supply_impact,
+    "sentiment_impact": _step_sentiment_impact,
     "macro_intelligence": _step_macro_intelligence,
     "impact_scoring": _step_impact_scoring,
     "registry_watch": _step_registry_watch,

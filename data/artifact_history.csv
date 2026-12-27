@@ -370,3 +370,6 @@ captured_at,series,value,as_of,source
 2026-12-27T14:33:10+00:00,data_quality_overall,99.4,2026-12-27T14:33:00+00:00,data_quality_report.json
 2026-12-27T14:34:20+00:00,data_quality_overall,99.4,2026-12-27T14:34:12+00:00,data_quality_report.json
 2026-12-27T14:35:20+00:00,data_quality_overall,99.4,2026-12-27T14:35:07+00:00,data_quality_report.json
+2026-12-27T15:18:09+00:00,data_quality_overall,99.4,2026-12-27T15:17:47+00:00,data_quality_report.json
+2026-12-27T15:18:09+00:00,forecast_4w_expected_return,0.001,2026-12-27,price_forecast.json
+2026-12-27T15:18:09+00:00,forecast_4w_point,80.71,2026-12-27,price_forecast.json
