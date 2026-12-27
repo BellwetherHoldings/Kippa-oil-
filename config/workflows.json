@@ -19,6 +19,7 @@
         "monitoring",
         "sim_ledger",
         "gate_sweep",
+        "registry_watch",
         "capture_history"
       ]
     },
@@ -47,6 +48,7 @@
         "signal_confidence",
         "strategy",
         "monitoring",
+        "registry_watch",
         "capture_history"
       ]
     },
@@ -59,6 +61,7 @@
         "gate_sweep",
         "intraday_sim",
         "backtest",
+        "registry_watch",
         "capture_history"
       ]
     }

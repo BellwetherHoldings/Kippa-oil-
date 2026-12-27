@@ -59,6 +59,30 @@ def _engine_step(import_path: str, cls_name: str) -> Callable[[], None]:
     return step
 
 
+def _step_registry_watch() -> None:
+    """Flag geopolitical evidence that is aging toward unscoreable.
+
+    RSS only in the automated path. GDELT throttles this container's shared
+    egress IP well past its documented limit and answered 0 of 7 queries on
+    2026-12-27, so putting it in a 30-minute cycle would add 40 seconds of
+    sleep to produce nothing. It stays available for manual sweeps via
+    `python -m src.intelligence.geopolitical.news_watch`.
+
+    Reads the registry, never writes it.
+    """
+    from src.intelligence.geopolitical.news_watch import build_review_queue
+    q = build_review_queue(with_news=True)
+    s = q["staleness"]
+    need = s["needs_attention"]
+    print(f"  registry: {s['counts']}" + (f", {len(need)} need attention"
+                                          if need else ""))
+    for r in s["events"]:
+        if r["state"] == "decaying" and r["days_until_horizon"] is not None \
+                and r["days_until_horizon"] <= 30:
+            print(f"    ! {r['event']} — {r['days_until_horizon']}d to "
+                  f"unscoreable")
+
+
 def _step_capture_history() -> None:
     """Append this run's headline values to the historical series.
 
@@ -76,6 +100,7 @@ def _step_capture_history() -> None:
 
 STEPS: dict[str, Callable[[], None]] = {
     "data_pull": _step_data_pull,
+    "registry_watch": _step_registry_watch,
     "capture_history": _step_capture_history,
     "data_quality": _engine_step("src.data.quality", "DataQualityEngine"),
     "inventory_surprise": _step_inventory_surprise,

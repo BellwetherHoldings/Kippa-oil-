@@ -61,6 +61,36 @@ class Geopolitical(View):
             notes.append("Every crude chokepoint on this score is measured. Nothing "
                          "is silently counting as zero.")
 
+        # Evidence aging toward unscoreable. The original failure here was not
+        # that evidence went stale — it will always go stale — but that nobody
+        # was told until a closed strait was already scoring zero. A queue file
+        # nobody opens repeats that, so the warning belongs on the screen.
+        try:
+            from src.intelligence.geopolitical.news_watch import staleness_report
+            st = staleness_report()
+            aging = [r for r in st["events"]
+                     if r["state"] == "decaying"
+                     and (r["days_until_horizon"] or 999) <= 30]
+            undated = [r["event"] for r in st["events"]
+                       if r["state"] == "undated"]
+            if aging:
+                notes.append(
+                    "EVIDENCE AGING OUT — "
+                    + "; ".join(f"{r['event']} in {r['days_until_horizon']}d"
+                                for r in aging)
+                    + ". Past the horizon an event stops being scored at all, "
+                      "which is how a closed strait once read as calm. "
+                      "Refreshing means adding a dated, quoted source by hand."
+                )
+            if undated:
+                notes.append(
+                    f"{len(undated)} event(s) carry no dated source at all, so "
+                    f"they can neither age nor be trusted: "
+                    + ", ".join(undated[:6]) + "."
+                )
+        except Exception:                                  # noqa: BLE001
+            notes.append("Staleness watch unavailable this run.")
+
         excluded = g.get("excluded_by_design") or []
         if excluded:
             notes.append(
