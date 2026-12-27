@@ -2,7 +2,7 @@
 Repository Architecture Engine — doc 003 made executable.
 
 Verifies the repository against docs/003_Repository_Architecture.md and
-the CLAUDE.md directory map: all 22 architecture documents present, every
+the CLAUDE.md directory map: all 23 architecture documents present, every
 governed source directory exists, the knowledge-base index is intact, and
 no assets live outside their defined locations.
 
@@ -26,7 +26,11 @@ if str(_REPO_ROOT) not in sys.path:
 
 from src.engines.base import Engine
 
-EXPECTED_DOCS = 22
+# 23 since 2026-12-27: 023_Macroeconomic_Intelligence.md was recovered from
+# the owner's source folder, where it is numbered 020. It had been missing
+# here entirely — the macroeconomic engine was built, and carries 12.95% of
+# the composite, with no governing document.
+EXPECTED_DOCS = 23
 
 REQUIRED_DIRS = [
     "docs", "config", "tests", "simulations",

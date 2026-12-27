@@ -1,4 +1,4 @@
-"""Tests for the 22/22 registry and the doc-level engines added last."""
+"""Tests for the doc-level engine registry and the engines added last."""
 
 import sys
 from pathlib import Path
@@ -22,9 +22,22 @@ from src.engines.registry import (
 # Registry: all 22 docs, importable, lifecycle-compliant
 # ---------------------------------------------------------------------------
 
-def test_registry_covers_all_22_docs():
-    docs = [e["doc"] for e in REGISTRY]
-    assert docs == [f"{i:03d}" for i in range(1, 23)]
+def test_the_registry_covers_every_architecture_document():
+    """Derived from the docs on disk, not a literal range.
+
+    This asserted range(1, 23) — exactly 001..022 — so a 23rd document could
+    not make it fail, and a document with no engine could not either. That is
+    how docs/023 Macroeconomic was absent for months while its engine ran and
+    fed 12.95% of the composite.
+    """
+    from pathlib import Path as _P
+    docs_dir = _P(__file__).resolve().parents[1] / "docs"
+    on_disk = sorted(f.name[:3] for f in docs_dir.glob("[0-9][0-9][0-9]_*.md"))
+    registered = sorted(e["doc"] for e in REGISTRY)
+    assert registered == on_disk, (
+        f"registry and docs/ disagree — only in docs: "
+        f"{sorted(set(on_disk) - set(registered))}; only in registry: "
+        f"{sorted(set(registered) - set(on_disk))}")
 
 
 def test_every_registered_engine_is_importable_and_compliant():
@@ -50,7 +63,16 @@ def test_dependencies_precede_consumers():
 def test_registry_engine_reports_full_coverage():
     result = EngineRegistryEngine().run()
     assert result.ok
-    assert result.data["docs_covered"] == "22/22"
+    # Derived, not a literal. "22/22" could never fail: a doc with no engine
+    # was simply absent from REGISTRY, so numerator and denominator fell
+    # together and the count stayed green. That is how docs/023 Macroeconomic
+    # went missing while its engine shipped and fed the composite.
+    from src.engines.registry import REGISTRY
+    n = len(REGISTRY)
+    assert result.data["docs_covered"] == f"{n}/{n}"
+    assert n >= 23, "an engine registration was dropped"
+    assert any(r["doc"] == "023" for r in REGISTRY), (
+        "the macroeconomic engine must be registered; it feeds the composite")
     assert all(r["lifecycle_compliant"] for r in result.data["engines"])
 
 
@@ -63,7 +85,9 @@ def test_repo_architecture_engine_passes_on_this_repo():
     result = RepoArchitectureEngine().run()
     assert result.ok
     assert result.data["compliant"], result.data["issues"]
-    assert result.data["architecture_documents"] == "22/22"
+    from src.monitoring.repo_architecture import EXPECTED_DOCS
+    assert result.data["architecture_documents"] == \
+        f"{EXPECTED_DOCS}/{EXPECTED_DOCS}"
 
 
 def test_roadmap_engine_validates_statuses(tmp_path, monkeypatch):

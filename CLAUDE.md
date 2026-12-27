@@ -20,6 +20,7 @@ The `docs/` directory is the architectural bible. It is organized into four laye
 | [019 Geopolitical Intelligence](docs/019_Geopolitical_Intelligence.md) | Political events, sanctions, OPEC, conflict monitoring | `src/intelligence/geopolitical/` |
 | [020 Supply Chain Intelligence](docs/020_Supply_Chain_Intelligence.md) | Pipelines, tankers, ports, refineries, storage, logistics | `src/intelligence/supply_chain/` |
 | [021 Market Sentiment Intelligence](docs/021_Market_Sentiment_Intelligence.md) | News, analyst, futures, options, institutional positioning | `src/intelligence/market_sentiment/` |
+| [023 Macroeconomic Intelligence](docs/023_Macroeconomic_Intelligence.md) | GDP, inflation, rates, employment, manufacturing, currency, trade, cycle | `src/intelligence/macroeconomic/` |
 
 ### Analytical Engine Layer
 | Document | Governs | Source Directory |

@@ -58,6 +58,7 @@ The systems that keep the platform running — monitoring, security, deployment,
 | 015 | [Deployment](015_Deployment.md) | CI/CD pipeline, environments (4), IaC, database migration, rollback, release management |
 | 016 | [CLI](016_CLI.md) | Command structure (`oil <module> <command>`), 15 modules, scripting, diagnostics |
 | 022 | [API System](022_API_System.md) | API categories (6), gateway, versioning, rate limiting, response standards, documentation |
+| 023 | [Macroeconomic Intelligence](023_Macroeconomic_Intelligence.md) | GDP, inflation, interest rates, employment, manufacturing, consumer, currency, trade, economic cycle — impact scoring |
 
 ---
 

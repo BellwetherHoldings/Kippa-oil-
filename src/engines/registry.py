@@ -141,6 +141,16 @@ REGISTRY: list[dict[str, Any]] = [
      "cls": "MarketSentimentEngine", "artifact": "market_sentiment",
      "headline": lambda d: f"sentiment {d['sentiment_signal']:+.2f} "
                            f"({d['sentiment_label']})"},
+    # Added 2026-12-27 with docs/023. The macroeconomic engine has been
+    # publishing and feeding the composite at 12.95% weight the whole time,
+    # but it had no governing document, so it had no registry entry and was
+    # never lifecycle-checked. No doc -> no entry -> no check -> the thinnest
+    # of the four intelligence engines.
+    {"doc": "023", "title": "Macroeconomic Intelligence",
+     "mode": "verify", "module": "src.intelligence.macroeconomic.engine",
+     "cls": "MacroeconomicIntelligenceEngine", "artifact": "macro_conditions",
+     "headline": lambda d: f"macro {d['macro_signal']:+.2f} "
+                           f"({d['macro_label']})"},
     {"doc": "022", "title": "API System", "mode": "run",
      "module": "src.api.status", "cls": "APIStatusEngine",
      "artifact": "api_status",
@@ -149,7 +159,7 @@ REGISTRY: list[dict[str, Any]] = [
 ]
 
 # execution order: dependencies before consumers; board renders in doc order
-EXECUTION_ORDER = ["004", "006", "019", "020", "021", "007", "008", "017",
+EXECUTION_ORDER = ["004", "006", "019", "020", "021", "023", "007", "008", "017",
                    "010", "011", "009", "014", "002", "012", "013", "015",
                    "016", "022", "003", "005", "018", "001"]
 
@@ -185,7 +195,10 @@ class EngineRegistryEngine(Engine):
         data = {
             "as_of": date.today().isoformat(),
             "engines_registered": len(rows),
-            "docs_covered": f"{len({r['doc'] for r in rows})}/22",
+            # Derived, not hardcoded. "/22" could never report a shortfall:
+            # a doc with no engine simply was not in REGISTRY, so numerator
+            # and denominator fell together and 22/22 stayed green.
+            "docs_covered": f"{len({r['doc'] for r in rows})}/{len(REGISTRY)}",
             "engines": rows,
         }
         return data, ["static inspection of every registered engine class"]
