@@ -29,7 +29,71 @@ from src.security.audit import run_audit
 
 load_dotenv(_REPO_ROOT / ".env")
 
-REQUIRED_ENV = ("EIA_API_KEY", "FRED_API_KEY", "PLATFORM_API_KEYS")
+# A missing key is only a failure if the capability it unlocks is actually
+# unavailable. This used to be a flat presence check — bool(os.getenv(var)) —
+# which marked deployment NOT READY over FRED_API_KEY while the macro engine
+# was pulling all three indicators successfully through its keyless path and
+# publishing fresh data every run. A gate that reports a working capability as
+# broken trains you to ignore gates.
+#
+# But the inverse is the worse error, and it is the one this session has spent
+# the day removing: a missing input reading as fine. So a fallback does not
+# EXCUSE a gate here, it has to be PROVEN on each run. The proof is the
+# dependent artifact: it must exist, have succeeded, be fresh, and — using the
+# coverage fields added earlier today — show that every declared input actually
+# arrived. If the keyless path quietly loses an indicator, weight_coverage
+# drops below 1.0 and this gate fails again, as it should.
+ENV_KEYS: dict[str, dict[str, Any]] = {
+    "EIA_API_KEY": {
+        "fallback": "keyless EIA v2 endpoint (src/data/eia_client.py)",
+        "proves_it_works": "inventory_surprise",
+        "max_staleness_days": 21,
+    },
+    "FRED_API_KEY": {
+        "fallback": ("keyless fredgraph.csv "
+                     "(src/intelligence/macroeconomic/engine.py)"),
+        "proves_it_works": "macro_conditions",
+        "max_staleness_days": 30,       # INDPRO is monthly
+    },
+    "PLATFORM_API_KEYS": {
+        # No fallback by design. Without it the API serves nothing: every
+        # request 503s. This gate must keep failing while that is true.
+        "fallback": None,
+        "proves_it_works": None,
+        "max_staleness_days": None,
+    },
+}
+
+REQUIRED_ENV = tuple(ENV_KEYS)        # kept: other modules import this name
+
+
+def _fallback_is_working(spec: dict[str, Any],
+                         data_dir: Path) -> tuple[bool, str]:
+    """Is the keyless path actually delivering, right now?"""
+    name = spec.get("proves_it_works")
+    if not name:
+        return False, "no fallback exists"
+    path = data_dir / f"{name}.json"
+    if not path.exists():
+        return False, f"{name}.json absent — fallback unproven"
+    try:
+        art = json.loads(path.read_text())
+    except Exception as exc:                               # noqa: BLE001
+        return False, f"{name}.json unreadable ({type(exc).__name__})"
+    if art.get("status") != "success":
+        return False, f"{name} last run did not succeed"
+    d = art.get("data") or {}
+    cov = d.get("weight_coverage")
+    if cov is not None and cov < 1.0:
+        missing = d.get("missing_indicators") or d.get("missing_metrics") or []
+        return False, (f"{name} ran on {cov:.0%} of its declared inputs"
+                       + (f" — missing {', '.join(missing)}" if missing else ""))
+    stale = d.get("staleness_days")
+    limit = spec.get("max_staleness_days")
+    if stale is not None and limit is not None and stale > limit:
+        return False, f"{name} data is {stale}d old (limit {limit}d)"
+    return True, (f"{name} fresh ({stale}d) on all declared inputs via the "
+                  f"keyless path")
 
 
 class DeploymentReadinessEngine(Engine):
@@ -42,9 +106,30 @@ class DeploymentReadinessEngine(Engine):
     ) -> tuple[dict[str, Any], list[str]]:
         gates: list[dict[str, Any]] = []
 
-        for var in REQUIRED_ENV:
-            gates.append({"gate": f"env:{var}",
-                          "passed": bool(os.getenv(var))})
+        for var, spec in ENV_KEYS.items():
+            if os.getenv(var):
+                gates.append({"gate": f"env:{var}", "passed": True,
+                              "via": "key configured"})
+                continue
+            working, why = _fallback_is_working(spec, DATA_DIR)
+            gates.append({
+                "gate": f"env:{var}",
+                "passed": working,
+                "via": "verified fallback" if working else "unavailable",
+                "detail": why,
+                "fallback": spec["fallback"],
+            })
+            if working:
+                warnings.append(
+                    f"{var} not set — running on the {spec['fallback']}. "
+                    f"Verified this run: {why}. The keyed path offers better "
+                    f"rate limits and an explicit error surface; at this "
+                    f"platform's request volume neither is binding."
+                )
+            else:
+                warnings.append(
+                    f"{var} not set and no working fallback: {why}."
+                )
 
         # reuse this cycle's published audit instead of re-scanning the
         # whole repo (SecurityEngine runs earlier in every workflow); fall
