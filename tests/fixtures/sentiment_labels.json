@@ -1,0 +1,108 @@
+{
+  "_note": "Hand-labelled oil-price direction for real headlines, used to MEASURE the lexicon rather than assume it works. 'expected' is what the headline implies for CRUDE PRICE, not whether the news is good or bad. Labels were written by reading each headline; where a headline is genuinely ambiguous for price it is labelled neutral. Items 1-10 are the real feed contents of 2026-12-27; the rest are clear cases added to cover the axis.",
+  "_limitation": "This set is SMALL and the lexicon was adjusted after seeing items 1-10, so any accuracy measured on them is optimistic in-sample. It is published anyway because a measured and disclosed weakness beats an unmeasured claim.",
+  "items": [
+    {
+      "title": "$320 Billion LNG Investment Boom Revives Oversupply Fears",
+      "expected": "bearish",
+      "from_feed": true
+    },
+    {
+      "title": "LNG Glut Pushed Back as Qatar's Export Disruptions Drag Into 2027",
+      "expected": "bullish",
+      "from_feed": true,
+      "why": "a glut DELAYED is tightness, not surplus"
+    },
+    {
+      "title": "Iran says oil tanker ablaze after sea mine collision in Hormuz",
+      "expected": "bullish",
+      "from_feed": true
+    },
+    {
+      "title": "Inside The U.S. Oil Play Unlocking Iraq's 12 Million Bpd Megafield Reset",
+      "expected": "bearish",
+      "from_feed": true,
+      "why": "supply addition"
+    },
+    {
+      "title": "Can Nigeria Become an Oil Powerhouse and a Clean Energy Leader?",
+      "expected": "neutral",
+      "from_feed": true
+    },
+    {
+      "title": "Oil Gives Back War Premium After Tanker Attacks Spark Rally",
+      "expected": "bearish",
+      "from_feed": true,
+      "why": "prices fell; the vocabulary says the opposite"
+    },
+    {
+      "title": "Russia's Oil Revenue Heads for Six-Year Low Despite Price Surge",
+      "expected": "neutral",
+      "from_feed": true,
+      "why": "about revenue, not crude price direction"
+    },
+    {
+      "title": "U.S. Oil Rig Count Continues to Creep Up",
+      "expected": "bearish",
+      "from_feed": true,
+      "why": "supply addition"
+    },
+    {
+      "title": "Dominican Republic seizes Cuba-bound fuel shipment",
+      "expected": "neutral",
+      "from_feed": true
+    },
+    {
+      "title": "Poland and Finland report new Russian military airspace violations",
+      "expected": "neutral",
+      "from_feed": true
+    },
+    {
+      "title": "Strait of Hormuz closed after Iranian blockade halts all tanker traffic",
+      "expected": "bullish"
+    },
+    {
+      "title": "OPEC+ agrees deep production cuts through 2027",
+      "expected": "bullish"
+    },
+    {
+      "title": "Drone attack halts output at major Russian refinery",
+      "expected": "bullish"
+    },
+    {
+      "title": "Saudi Arabia to raise output to record levels next quarter",
+      "expected": "bearish"
+    },
+    {
+      "title": "Ceasefire agreed as Iran and Israel end hostilities",
+      "expected": "bearish"
+    },
+    {
+      "title": "Crude stocks build sharply as demand slows",
+      "expected": "bearish"
+    },
+    {
+      "title": "Hormuz reopens, tanker traffic resumes to pre-war levels",
+      "expected": "bearish"
+    },
+    {
+      "title": "Sanctions lifted on Iranian crude exports",
+      "expected": "bearish"
+    },
+    {
+      "title": "Global oil surplus to widen in 2027, IEA says",
+      "expected": "bearish"
+    },
+    {
+      "title": "Pipeline explosion cuts exports from Caspian terminal",
+      "expected": "bullish"
+    },
+    {
+      "title": "OPEC fails to agree output cut at emergency meeting",
+      "expected": "bearish",
+      "known_failure": true,
+      "why": "distant negation: 'fails to' is separated from 'output cut' by 'agree'"
+    }
+  ],
+  "_known_failures": "Negation is detected only immediately before a term. 'OPEC fails to agree output cut' still scores +0.70 because 'agree' sits between the negator and the phrase. Fixing that properly needs parsing, which is the complexity this design avoids on purpose: six heuristics already earn their place by a measured failure each (compound words, inflections, phrases, term negation, phrase negation, reversals), and a seventh starts reimplementing a parser badly. The case is recorded here so the limitation is tracked rather than hidden."
+}

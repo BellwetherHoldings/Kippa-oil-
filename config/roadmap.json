@@ -56,8 +56,9 @@
     {
       "id": "sentiment-nlp",
       "title": "AI-assisted news/narrative clustering for sentiment",
-      "status": "idea",
-      "doc_ref": "021 alternative sources"
+      "status": "in_progress",
+      "doc_ref": "021 alternative sources",
+      "note": "Built as an auditable lexicon, NOT a neural model: invariant 3 requires explainable models and a general sentiment model would invert the sign (tanker attacks are bullish for crude). 18/20 on a hand-labelled set, but IN-SAMPLE after tuning on it, so out-of-sample accuracy is unknown. Research only - deliberately not wired into the composite, confidence or sizing. artifact-history records it from day one so it becomes testable."
     }
   ]
 }

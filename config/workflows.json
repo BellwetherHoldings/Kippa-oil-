@@ -19,6 +19,7 @@
         "monitoring",
         "sim_ledger",
         "gate_sweep",
+        "news_sentiment",
         "registry_watch",
         "capture_history"
       ]
@@ -48,6 +49,7 @@
         "signal_confidence",
         "strategy",
         "monitoring",
+        "news_sentiment",
         "registry_watch",
         "capture_history"
       ]

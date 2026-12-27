@@ -59,6 +59,14 @@ def _engine_step(import_path: str, cls_name: str) -> Callable[[], None]:
     return step
 
 
+def _step_news_sentiment() -> None:
+    """Publish the research-only news narrative score. Never raises."""
+    from src.intelligence.market_sentiment.news_narrative import publish
+    d = publish()
+    print(f"  news sentiment: {d['news_sentiment']} "
+          f"({d['items_with_sentiment_terms']} scoring items) — research only")
+
+
 def _step_registry_watch() -> None:
     """Flag geopolitical evidence that is aging toward unscoreable.
 
@@ -100,6 +108,7 @@ def _step_capture_history() -> None:
 
 STEPS: dict[str, Callable[[], None]] = {
     "data_pull": _step_data_pull,
+    "news_sentiment": _step_news_sentiment,
     "registry_watch": _step_registry_watch,
     "capture_history": _step_capture_history,
     "data_quality": _engine_step("src.data.quality", "DataQualityEngine"),

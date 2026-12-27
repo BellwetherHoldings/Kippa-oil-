@@ -75,6 +75,10 @@ SERIES: dict[str, dict[str, str]] = {
     },
     "price_momentum": {"wti_close": "last_close"},
     "data_quality_report": {"data_quality_overall": "overall_quality"},
+    # Research-only, deliberately not in the composite. Recorded here from day
+    # one precisely BECAUSE it cannot be validated yet: the geopolitical
+    # feature was impossible to estimate for want of exactly this history.
+    "news_narrative": {"news_sentiment": "news_sentiment"},
 }
 
 # Fields in signal_log.jsonl that seed a series, with the artifact-equivalent

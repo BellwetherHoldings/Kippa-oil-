@@ -327,3 +327,6 @@ captured_at,series,value,as_of,source
 2026-12-27T00:40:59+00:00,data_quality_overall,99.4,2026-12-27T00:33:12+00:00,data_quality_report.json
 2026-12-27T00:41:40+00:00,data_quality_overall,99.4,2026-12-27T00:41:32+00:00,data_quality_report.json
 2026-12-27T00:58:50+00:00,data_quality_overall,99.4,2026-12-27T00:58:39+00:00,data_quality_report.json
+2026-12-27T01:17:54+00:00,data_quality_overall,99.4,2026-12-27T01:17:40+00:00,data_quality_report.json
+2026-12-27T01:17:54+00:00,news_sentiment,-0.13,2026-12-27,news_narrative.json
+2026-12-27T01:17:54+00:00,platform_risk_score,41.2,2026-12-27,risk_assessment.json
