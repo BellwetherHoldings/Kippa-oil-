@@ -68,15 +68,32 @@ monotonic (Q1 3.99% > Q2 3.30%).
 forecast's interval width. It was not, and the interval is conditioned on
 realized volatility instead, which survives every stress test this one fails.
 
-## Open question surfaced by the re-verification
+## Open question surfaced by the re-verification — now resolved, with a correction
 
-`backtest_report.json` sets `drift_detected: true` for both
-`inventory_surprise` and `price_momentum_5d` on a **sign change between two
-individually insignificant estimates** (inventory: p 0.296 and p 0.082;
-momentum similar). At n=401 per half, SE(IC) ≈ 0.050, so the two halves are
-about 1.9 SE apart — not a detected change in predictive power. The flag is
-not wrong to draw attention, but "drift_detected" overstates what two noisy
-halves can establish. Not changed here; recorded.
+`backtest_report.json` set `drift_detected: true` for both
+`inventory_surprise` and `price_momentum_5d` on a threshold-and-sign
+heuristic that never tested whether the halves differed by more than noise.
+
+**Correction to what was said when this was raised.** The claim was that the
+flag "overstates what two noisy halves can establish". Tested properly with
+Fisher's z on the difference of the two correlations:
+
+| Series | 1st half | 2nd half | Fisher z | p | Verdict |
+|---|---|---|---|---|---|
+| `inventory_surprise` | +0.0524 | −0.0869 | +1.969 | **0.049** | change supported |
+| `price_momentum_5d` | +0.0597 | −0.0725 | +1.868 | 0.062 | not supported |
+
+So the criticism was **right for momentum and wrong for inventory**. Both
+halves are individually insignificant in both series (inventory: p 0.295 and
+p 0.082) and yet inventory's *difference* is borderline significant. Two weak
+estimates of opposite sign can differ reliably — that is a different question
+from whether either is individually reliable, and conflating them was the
+error.
+
+Fixed: `drift_detected` now follows `p < 0.05` on the difference. A sign flip
+the test does not support is published as `ic_sign_changed` with its own
+warning, so nothing is hidden — the old flag's purpose was to draw the eye and
+that is preserved. Each half's own significance is reported separately.
 
 ## Scoreboard
 

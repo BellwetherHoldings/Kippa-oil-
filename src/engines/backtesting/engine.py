@@ -19,6 +19,7 @@ Publishes:
 
 from __future__ import annotations
 
+import math
 import sys
 from datetime import date
 from pathlib import Path
@@ -35,6 +36,12 @@ Z_EXTREME = 1.0            # |surprise_z| beyond this = extreme event
 MOMENTUM_GATE = 0.02       # ±2% 5-session move = directional tape
 IC_PREDICTIVE = 0.10       # |Spearman IC| thresholds for the verdict
 IC_WEAK = 0.03
+DRIFT_ALPHA = 0.05        # two-sided, on the DIFFERENCE between the halves
+
+
+def _norm_cdf(x: float) -> float:
+    """Standard normal CDF via erf — avoids a scipy dependency here."""
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
 
 
 def _verdict(ic: float) -> str:
@@ -136,18 +143,65 @@ class BacktestingEngine(Engine):
                              .corr(early["fwd_ret_1w"], method="spearman"))
             ic_late = float((late[col] * sign)
                             .corr(late["fwd_ret_1w"], method="spearman"))
-            drifting = (abs(ic_early) >= IC_WEAK
-                        and abs(ic_late) < IC_WEAK) or \
-                       (ic_early * ic_late < 0 and abs(ic_early) >= IC_WEAK)
+            # drift_detected used to fire on a threshold-and-sign heuristic:
+            # either the IC fell below IC_WEAK, or the sign flipped while the
+            # early half cleared IC_WEAK. Neither asks whether the two halves
+            # DIFFER by more than sampling noise, and at n=401 per half the
+            # standard error of an IC is about 0.050 — so two readings a tenth
+            # apart are unremarkable. On this sample the heuristic fired for
+            # both series; the proper test supports only one.
+            #
+            # The right question is whether the DIFFERENCE is significant, and
+            # the standard tool is Fisher's z on each correlation with the
+            # standard error of their difference. Note this is not the same
+            # question as whether either half is individually significant:
+            # both halves here are insignificant on their own (p 0.295 and
+            # 0.082) while their difference is borderline. Two weak estimates
+            # of opposite sign can still differ reliably — that is not a
+            # contradiction, and it is why the old flag was not simply wrong
+            # to draw attention.
+            z_early, z_late = math.atanh(ic_early), math.atanh(ic_late)
+            se_diff = math.sqrt(1.0 / (len(early) - 3) + 1.0 / (len(late) - 3))
+            z_diff = float((z_early - z_late) / se_diff) if se_diff else 0.0
+            p_diff = float(2.0 * (1.0 - _norm_cdf(abs(z_diff))))
+            drifting = p_diff < DRIFT_ALPHA
+            sign_changed = bool(ic_early * ic_late < 0)
+
             drift[label] = {
                 "ic_first_half": round(ic_early, 4),
                 "ic_second_half": round(ic_late, 4),
+                "n_per_half": [len(early), len(late)],
+                "ic_standard_error_per_half": round(
+                    1.0 / math.sqrt(len(early) - 1), 4),
+                # The evidence-based verdict.
                 "drift_detected": drifting,
+                "z_difference": round(z_diff, 3),
+                "p_value": round(p_diff, 4),
+                "test": ("Fisher z on the difference of two Spearman "
+                         "correlations; weekly observations with a 1-week "
+                         "forward return, so the halves do not overlap"),
+                # Kept descriptive and separate, so a sign flip that the test
+                # does not support is still visible rather than hidden by the
+                # stricter rule.
+                "ic_sign_changed": sign_changed,
+                "first_half_significant": bool(
+                    abs(ic_early) > 2.0 / math.sqrt(len(early) - 1)),
+                "second_half_significant": bool(
+                    abs(ic_late) > 2.0 / math.sqrt(len(late) - 1)),
             }
             if drifting:
                 warnings.append(
                     f"{label}: predictive power drifted "
-                    f"({ic_early:+.3f} → {ic_late:+.3f} across halves).")
+                    f"({ic_early:+.3f} → {ic_late:+.3f} across halves; "
+                    f"Fisher z {z_diff:+.2f}, p {p_diff:.3f}).")
+            elif sign_changed:
+                warnings.append(
+                    f"{label}: IC changed sign across halves "
+                    f"({ic_early:+.3f} → {ic_late:+.3f}) but the difference "
+                    f"is not significant (p {p_diff:.3f}) — at "
+                    f"{len(early)} weeks a half, SE(IC) is about "
+                    f"{1.0 / math.sqrt(len(early) - 1):.3f}, so this is "
+                    f"consistent with noise.")
 
         # -- weight recommendation (doc 006: weights need evidence) -----------
         inv_ic, mom_ic = max(ic_1w, 0.0), max(mom_ic, 0.0)
