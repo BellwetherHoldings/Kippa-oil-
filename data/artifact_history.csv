@@ -359,3 +359,14 @@ captured_at,series,value,as_of,source
 2026-12-27T02:15:33+00:00,platform_risk_score,43.0,2026-12-27,risk_assessment.json
 2026-12-27T02:18:32+00:00,data_quality_overall,99.4,2026-12-27T02:18:20+00:00,data_quality_report.json
 2026-12-27T02:22:21+00:00,data_quality_overall,99.4,2026-12-27T02:22:08+00:00,data_quality_report.json
+2026-12-27T14:27:55+00:00,composite_score,-0.124,2026-12-27,composite_signal.json
+2026-12-27T14:27:55+00:00,data_quality_overall,99.4,2026-12-27T14:27:45+00:00,data_quality_report.json
+2026-12-27T14:27:55+00:00,news_sentiment,-0.11,2026-12-27,news_narrative.json
+2026-12-27T14:27:55+00:00,wti_close,80.63,,price_momentum.json
+2026-12-27T14:29:09+00:00,data_quality_overall,99.4,2026-12-27T14:28:57+00:00,data_quality_report.json
+2026-12-27T14:30:23+00:00,data_quality_overall,99.4,2026-12-27T14:30:11+00:00,data_quality_report.json
+2026-12-27T14:30:47+00:00,data_quality_overall,99.4,2026-12-27T14:30:39+00:00,data_quality_report.json
+2026-12-27T14:31:59+00:00,data_quality_overall,99.4,2026-12-27T14:31:49+00:00,data_quality_report.json
+2026-12-27T14:33:10+00:00,data_quality_overall,99.4,2026-12-27T14:33:00+00:00,data_quality_report.json
+2026-12-27T14:34:20+00:00,data_quality_overall,99.4,2026-12-27T14:34:12+00:00,data_quality_report.json
+2026-12-27T14:35:20+00:00,data_quality_overall,99.4,2026-12-27T14:35:07+00:00,data_quality_report.json

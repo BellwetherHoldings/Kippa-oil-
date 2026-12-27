@@ -310,11 +310,12 @@ async function pollAutorun(){
   renderAutorun();
   // When a background refresh lands, pull the new numbers in rather than
   // leaving the screen showing data the server has already replaced.
-  if(LAST_RUNS!==null && AUTO.runs_completed>LAST_RUNS){
+  if(LAST_RUNS===null){ LAST_RUNS = AUTO.runs_completed; }
+  else if(AUTO.runs_completed > LAST_RUNS){
+    LAST_RUNS = AUTO.runs_completed;
     say("New data arrived. Updating.");
     await refresh();
   }
-  LAST_RUNS=AUTO.runs_completed;
 }
 
 function renderDomainNav(){
@@ -450,7 +451,15 @@ async function refresh(){
       '<p>'+esc(e.message)+'</p><p>Is the server still running? Close the window and run the '+
       'starter again.</p></div>';
   }
-  try{ AUTO=await getJSON("/api/autorun"); renderAutorun(); }catch(e){}
+  try{
+    AUTO=await getJSON("/api/autorun"); renderAutorun();
+    // Record the run count AT LOAD. Without this LAST_RUNS stayed null until
+    // the first poll, which then skipped its own refresh and merely recorded
+    // the count — so the FIRST completed run never reached the screen and the
+    // reader sat on stale data until the SECOND one. At a 30-minute interval
+    // that is up to an hour, and manual Refresh was the only way out.
+    LAST_RUNS = AUTO.runs_completed;
+  }catch(e){}
   try{
     VIEWS=(await getJSON("/api/views")).views;
     if(ONLY){ prefs.domain=ONLY; } else { renderDomainNav(); }
