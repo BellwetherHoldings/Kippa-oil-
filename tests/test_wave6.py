@@ -12,7 +12,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 import src.engines.risk.engine as risk_mod
 import src.monitoring.engine as monitoring_mod
-from src.engines.risk.engine import RiskEngine, UNCOVERED_CATEGORIES
+from src.engines.risk.engine import BASE_UNCOVERED_CATEGORIES, RiskEngine
 from src.monitoring.engine import MonitoringEngine
 
 
@@ -83,9 +83,27 @@ def test_risk_covers_eight_categories(tmp_path, monkeypatch):
     result = RiskEngine().run()
     assert result.ok
     cats = {a["category"] for a in result.data["assessments"]}
-    assert cats == {"geopolitical", "supply", "market", "economic",
-                    "demand", "operational", "cybersecurity", "model_data"}
-    assert UNCOVERED_CATEGORIES == ["regulatory"]
+    # The eight artifact-driven categories. `regulatory` is the ninth and is
+    # sourced from the event registry rather than from DATA_DIR, so it appears
+    # here too even though this test redirects DATA_DIR to a temp path.
+    assert {"geopolitical", "supply", "market", "economic", "demand",
+            "operational", "cybersecurity", "model_data"} <= cats
+
+    # This used to assert UNCOVERED_CATEGORIES == ["regulatory"] — regulatory
+    # was the last category with no source, so overall_risk_score simply
+    # omitted it and a real regulatory risk read as no risk. It now has one.
+    # The property that must hold is not WHICH categories are uncovered but
+    # that the engine's own accounting is honest about it.
+    d = result.data
+    assert d["categories_assessed"] == len(d["assessments"])
+    assert d["categories_declared"] == (
+        d["categories_assessed"] + len(d["categories_not_covered"]))
+    assert d["complete"] is (not d["categories_not_covered"])
+    for cat in d["categories_not_covered"]:
+        assert cat not in cats, f"{cat} is both assessed and declared uncovered"
+    assert BASE_UNCOVERED_CATEGORIES == [], (
+        "nothing is permanently uncovered any more; a category with a failed "
+        "source refills the list at runtime instead")
 
 
 # ---------------------------------------------------------------------------

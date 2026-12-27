@@ -18,8 +18,9 @@
     {
       "id": "regulatory-risk-source",
       "title": "Regulatory risk data source (last uncovered risk category)",
-      "status": "planned",
-      "doc_ref": "007 risk categories"
+      "status": "done",
+      "doc_ref": "007 risk categories",
+      "note": "Sourced from the registry's dated instrument blocks and the OPEC quota file: measures the share of regulatory assertions whose status is no longer verified. Does NOT forecast regulatory action - no source here would support that. Risk coverage is now 9/9."
     },
     {
       "id": "artifact-history",

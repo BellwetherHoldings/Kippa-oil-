@@ -100,10 +100,36 @@ def test_risk_fails_without_artifacts(tmp_path, monkeypatch):
 
 
 def test_risk_reports_uncovered_categories(tmp_path, monkeypatch):
+    """Regulatory used to be permanently uncovered and this asserted that.
+
+    It now has a source, so the property worth testing is the one that kept
+    the original honest: when a category's source yields nothing, the engine
+    must DECLARE it uncovered rather than let it vanish from the denominator.
+    """
+    _standard_artifacts(tmp_path)
+    monkeypatch.setattr(risk_mod, "DATA_DIR", tmp_path)
+
+    import src.intelligence.geopolitical.regulatory as reg_mod
+    monkeypatch.setattr(reg_mod, "assess", lambda today=None: None)
+
+    result = RiskEngine().run()
+    d = result.data
+    assert "regulatory" in d["categories_not_covered"]
+    assert d["complete"] is False
+    assert d["category_coverage"] < 1.0
+    assert "regulatory" in d["risk_level_qualified"]
+    assert not any(a["category"] == "regulatory" for a in d["assessments"])
+
+
+def test_risk_is_complete_when_the_regulatory_source_works(tmp_path, monkeypatch):
     _standard_artifacts(tmp_path)
     monkeypatch.setattr(risk_mod, "DATA_DIR", tmp_path)
     result = RiskEngine().run()
-    assert "regulatory" in result.data["categories_not_covered"]
+    d = result.data
+    assert d["categories_not_covered"] == []
+    assert d["complete"] is True and d["category_coverage"] == 1.0
+    reg = next(a for a in d["assessments"] if a["category"] == "regulatory")
+    assert 0.0 <= reg["probability"] <= 1.0 and 0.0 <= reg["impact"] <= 1.0
 
 
 # ---------------------------------------------------------------------------

@@ -31,7 +31,15 @@ from src.engines.base import DATA_DIR, Engine, classify, load_artifact
 
 # Doc 007 defines nine categories; regulatory remains the only one
 # without a live data source.
-UNCOVERED_CATEGORIES = ["regulatory"]
+# Categories this engine knows it cannot score. Regulatory was the last entry
+# and is now sourced from the registry's dated `instrument` blocks — see
+# src/intelligence/geopolitical/regulatory.py.
+#
+# This stays a LIST THAT CAN REFILL rather than being emptied and forgotten:
+# if the regulatory source returns nothing, the category goes back to being
+# declared uncovered instead of silently vanishing from the denominator. A
+# category that disappears is exactly the defect this engine was carrying.
+BASE_UNCOVERED_CATEGORIES: list[str] = []
 
 RISK_LEVELS = (
     (20, "low"),
@@ -82,6 +90,33 @@ class RiskEngine(Engine):
     ) -> tuple[dict[str, Any], list[str]]:
         assessments: list[dict[str, Any]] = []
         evidence: list[str] = []
+        uncovered: list[str] = list(BASE_UNCOVERED_CATEGORIES)
+
+        # -- regulatory --------------------------------------------------------
+        try:
+            from src.intelligence.geopolitical.regulatory import assess as _reg
+            reg_a = _reg()
+        except Exception as exc:                           # noqa: BLE001
+            reg_a = None
+            warnings.append(f"regulatory source failed ({type(exc).__name__}) "
+                            f"— category reported as uncovered.")
+        if reg_a:
+            assessments.append({k: reg_a[k] for k in
+                                ("category", "probability", "impact", "score",
+                                 "basis", "mitigation")})
+            evidence.append(
+                f"Regulatory: {len(reg_a['instruments'])} dated instrument(s) "
+                f"from the event registry; probability is a COVERAGE measure "
+                f"(share unverified), not an event forecast — see "
+                f"probability_semantics.")
+            if reg_a["probability"] >= 1.0:
+                warnings.append(
+                    "Every tracked regulatory instrument has an unverified "
+                    "status; the regulatory probability is a coverage measure "
+                    "at its maximum, not a certainty that something has "
+                    "lapsed.")
+        else:
+            uncovered.append("regulatory")
 
         # -- geopolitical risk -------------------------------------------------
         geo = _load("geopolitical_risk")
@@ -238,10 +273,10 @@ class RiskEngine(Engine):
         scores = [a["score"] for a in assessments]
         overall = round(0.6 * max(scores) + 0.4 * (sum(scores) / len(scores)), 1)
 
-        if UNCOVERED_CATEGORIES:
+        if uncovered:
             warnings.append(
-                f"{len(UNCOVERED_CATEGORIES)} risk category(ies) not assessed "
-                f"by this engine: {', '.join(UNCOVERED_CATEGORIES)}. They "
+                f"{len(uncovered)} risk category(ies) not assessed "
+                f"by this engine: {', '.join(uncovered)}. They "
                 f"contribute nothing to overall_risk_score, so a real risk in "
                 f"them reads here as no risk."
             )
@@ -252,20 +287,20 @@ class RiskEngine(Engine):
             "as_of": date.today().isoformat(),
             "top_risk": assessments[0]["category"],
             "assessments": assessments,
-            "categories_not_covered": UNCOVERED_CATEGORIES,
+            "categories_not_covered": uncovered,
             # An unassessed category contributes nothing to overall_risk_score,
             # so a real regulatory risk would read here as no risk at all. The
             # gap was already declared in this artifact but the headline carried
             # no sign of it; `risk_level_qualified` puts it where the number is.
             "categories_assessed": len(assessments),
-            "categories_declared": len(assessments) + len(UNCOVERED_CATEGORIES),
+            "categories_declared": len(assessments) + len(uncovered),
             "category_coverage": round(
-                len(assessments) / (len(assessments) + len(UNCOVERED_CATEGORIES)), 3),
-            "complete": not UNCOVERED_CATEGORIES,
+                len(assessments) / (len(assessments) + len(uncovered)), 3),
+            "complete": not uncovered,
             "risk_level_qualified": (
-                _risk_level(overall) if not UNCOVERED_CATEGORIES
+                _risk_level(overall) if not uncovered
                 else f"{_risk_level(overall)} (of {len(assessments)} assessed "
-                     f"categories; {', '.join(UNCOVERED_CATEGORIES)} not assessed)"
+                     f"categories; {', '.join(uncovered)} not assessed)"
             ),
             "methodology": "per-category probability × impact; overall = "
                            "0.6·max + 0.4·mean (worst risk dominates)",
