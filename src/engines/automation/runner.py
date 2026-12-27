@@ -86,6 +86,16 @@ def _step_news_sentiment() -> None:
           f"({d['items_with_sentiment_terms']} scoring items) — research only")
 
 
+def _step_macro_intelligence() -> None:
+    """Doc 023: nine categories, seven impact scores. Additive; the composite's
+    macro_conditions input is untouched."""
+    from src.intelligence.macroeconomic.intelligence import publish
+    d = publish()
+    print(f"  macro intelligence: {len(d['categories_measured'])}/9 categories, "
+          f"{len(d['impact_scores_measured'])}/7 scores, "
+          f"{d['series_usable']}/{d['series_declared']} series")
+
+
 def _step_impact_scoring() -> None:
     """Score every event on doc 019's seven dimensions. Additive; never
     touches risk_score or the composite."""
@@ -138,6 +148,7 @@ STEPS: dict[str, Callable[[], None]] = {
     "data_pull": _step_data_pull,
     "capture_signal": _step_capture_signal,
     "news_sentiment": _step_news_sentiment,
+    "macro_intelligence": _step_macro_intelligence,
     "impact_scoring": _step_impact_scoring,
     "registry_watch": _step_registry_watch,
     "capture_history": _step_capture_history,

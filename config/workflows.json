@@ -21,6 +21,7 @@
         "sim_ledger",
         "gate_sweep",
         "news_sentiment",
+        "macro_intelligence",
         "impact_scoring",
         "registry_watch",
         "capture_history"
@@ -54,6 +55,7 @@
         "monitoring",
         "capture_signal",
         "news_sentiment",
+        "macro_intelligence",
         "impact_scoring",
         "registry_watch",
         "capture_history"
@@ -69,6 +71,7 @@
         "gate_sweep",
         "intraday_sim",
         "backtest",
+        "macro_intelligence",
         "impact_scoring",
         "registry_watch",
         "capture_history"
