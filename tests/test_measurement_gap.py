@@ -74,3 +74,72 @@ def test_the_warning_prints_a_date_not_a_dict():
     src = (ROOT / "src" / "intelligence" / "geopolitical" / "engine.py").read_text()
     assert "(data['newest_sourced'] or {}).get('overall')" in src
     assert "{data['newest_sourced']}. Age decay" not in src
+
+
+# ---------------------------------------------------------------------------
+# Task #2: the warning has to reach the SCREEN, not just the JSON
+# ---------------------------------------------------------------------------
+
+def _geo(gap, measured="2026-12-20", evidence="2027-01-02", complete=True):
+    return {"data": {"measurement_vs_evidence_gap_days": gap,
+                     "as_of": measured, "measurement_complete": complete,
+                     "newest_sourced": {"overall": evidence},
+                     "staleness_days": 36, "unscored_events": []}}
+
+
+def test_gap_note_is_silent_below_a_week_and_speaks_above():
+    from src.intelligence.geopolitical.engine import gap_note
+    assert gap_note(_geo(3)) is None
+    assert gap_note(_geo(None)) is None
+    note = gap_note(_geo(13))
+    assert "FLOOR, NOT A READING" in note
+    assert "2026-12-20" in note and "2027-01-02" in note and "13 days" in note
+
+
+def test_the_caveat_box_puts_the_gap_first_and_once():
+    from src.api.terminal import _integrity_block
+    comp = {"warnings": ["MEASUREMENT IS 13 DAYS BEHIND THE EVIDENCE ...",
+                         "some other composite warning"]}
+    b = _integrity_block(comp, _geo(13))
+    assert b["notes"][0].startswith("GEOPOLITICAL RISK IS A FLOOR")
+    assert sum("BEHIND THE EVIDENCE" in n or "FLOOR, NOT A READING" in n
+               for n in b["notes"]) == 1, "the gap is stated twice"
+
+
+def test_the_caveat_box_no_longer_mislabels_measurement_age_as_evidence_age():
+    """It printed 'Newest sourced geopolitical evidence is 36 days old' one
+    line above a warning that evidence was dated today."""
+    from src.api.terminal import _integrity_block
+    for g in (_geo(13), _geo(0)):
+        joined = " ".join(_integrity_block({"warnings": []}, g)["notes"])
+        assert "Newest sourced geopolitical evidence is" not in joined
+    plain = " ".join(_integrity_block({"warnings": []}, _geo(0))["notes"])
+    assert "measurements behind the geopolitical score are up to 36 days old" in plain
+
+
+def test_the_geo_panel_goes_amber_on_a_gap():
+    """It read 17.7 'low', un-flagged, while strikes on Iran had resumed."""
+    from src.api.terminal import _geo_caveat
+    assert _geo_caveat(_geo(0)) is None
+    assert "FLOOR, NOT A READING" in _geo_caveat(_geo(13))
+
+
+def test_a_failed_measurement_and_a_gap_are_both_stated():
+    from src.api.terminal import _geo_caveat
+    g = _geo(13, complete=False)
+    g["data"].update(unmeasured_event_count=2,
+                     unmeasured_seaborne_trade_share=0.2,
+                     unmeasured_severity_max=9)
+    c = _geo_caveat(g)
+    assert "understated" in c and "FLOOR, NOT A READING" in c
+
+
+def test_both_views_lead_with_the_gap_when_it_applies():
+    from src.api import views
+    from src.intelligence.geopolitical.engine import gap_note
+    art = ROOT / "data" / "geopolitical_risk.json"
+    if not art.exists() or not gap_note(json.loads(art.read_text())):
+        pytest.skip("no gap in the current artifact")
+    for key in ("overall", "geopolitical"):
+        d = views.get(key).safe_detail()
+        assert d.notes and d.notes[0].startswith("GEOPOLITICAL RISK IS A FLOOR"), key

@@ -21,6 +21,12 @@ class Geopolitical(View):
                               message="geopolitical_risk.json has not been published.")
 
         m, notes, markers = [], [], []
+        # Measurement behind evidence: the FIRST note, because during an
+        # escalation it changes how every number on this view should be read.
+        from src.intelligence.geopolitical.engine import gap_note
+        _gap = gap_note(g)
+        if _gap:
+            notes.append(_gap)
 
         for c in g.get("contributions") or []:
             score = c.get("event_score")

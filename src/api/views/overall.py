@@ -125,6 +125,13 @@ class Overall(View):
         add("4-week price forecast", pf, _f(fc, "as_of"), band, units=" $")
 
         notes = []
+        # First thing on the overall view when it applies: the geopolitical
+        # number can fall while the situation worsens, and this is the screen
+        # most likely to be glanced at before a trade.
+        from src.intelligence.geopolitical.engine import gap_note
+        _gap = gap_note(geo)
+        if _gap:
+            notes.append(_gap)
         sample = _f(bt, "sample") or {}
         sigs = _f(bt, "signals") or []
         verdicts = [s.get("verdict_1w") for s in sigs if isinstance(s, dict)]

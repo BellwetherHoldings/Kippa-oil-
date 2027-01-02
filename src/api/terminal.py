@@ -251,7 +251,14 @@ def _geo_sub(geo: dict | None) -> str:
 
 
 def _geo_caveat(geo: dict | None) -> str | None:
-    """Only a real measurement failure earns the amber treatment."""
+    """A real measurement failure, or a measurement behind its own evidence,
+    earns the amber treatment. The second was missing: on 2027-01-02 the
+    panel read 17.7 "low", un-flagged, while the registry held evidence that
+    strikes on Iran had resumed."""
+    from src.intelligence.geopolitical.engine import gap_note
+    gap = gap_note(geo)
+    if gap and _field(geo, "measurement_complete") is not False:
+        return gap
     if _field(geo, "measurement_complete") is False:
         failed = _field(geo, "unmeasured_event_count") or 0
         share = _field(geo, "unmeasured_seaborne_trade_share")
@@ -269,6 +276,8 @@ def _geo_caveat(geo: dict | None) -> str | None:
         if worst is not None:
             bits.append(f"The worst of them is hand-rated {worst}/10.")
         bits.append("Treat it as 'not measured', not 'all clear'.")
+        if gap:
+            bits.append(gap)
         return " ".join(bits)
 
     return None
@@ -383,7 +392,15 @@ def _integrity_block(composite: dict | None, geo: dict | None) -> dict[str, Any]
     """Things that make the numbers above mean less than they appear to."""
     notes: list[str] = []
 
+    from src.intelligence.geopolitical.engine import gap_note
+    gap = gap_note(geo)
+
     for warning in (composite or {}).get("warnings", []) or []:
+        # The composite re-publishes the geo engine's own gap warning. Drop
+        # that copy: the shared wording goes FIRST instead, because during an
+        # escalation it is the single most important line on the screen.
+        if gap and str(warning).startswith("MEASUREMENT IS"):
+            continue
         notes.append(str(warning))
 
     unscored = _field(geo, "unscored_events") or []
@@ -397,12 +414,20 @@ def _integrity_block(composite: dict | None, geo: dict | None) -> dict[str, Any]
             f"the geopolitical score because the rubric could not score them. "
             f"A low risk number here means 'not measured', not 'not happening'.",
         )
-    if staleness is not None and staleness > 14:
+    # staleness_days is the age of the OLDEST MEASUREMENT behind the score.
+    # This line used to call it "newest sourced geopolitical evidence", which
+    # sat directly above a warning that evidence was dated today — the screen
+    # contradicting itself one line apart. When the gap note is present it
+    # already says this, correctly, so the line is not repeated.
+    if not gap and staleness is not None and staleness > 14:
         notes.insert(
-            1,
-            f"Newest sourced geopolitical evidence is {staleness} days old. "
-            f"Refresh the event registry before trusting the risk number.",
+            1 if unscored else 0,
+            f"The measurements behind the geopolitical score are up to "
+            f"{staleness} days old. Refresh the event registry before "
+            f"trusting the risk number.",
         )
+    if gap:
+        notes.insert(0, gap)
 
     return {
         "unscored_events": [

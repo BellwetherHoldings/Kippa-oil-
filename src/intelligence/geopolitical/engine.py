@@ -149,6 +149,36 @@ def _measurement_gap(measured_as_of, newest_evidence) -> int | None:
     return max(0, (e - m).days)
 
 
+GAP_WARN_DAYS = 7
+
+
+def gap_note(geo: dict | None) -> str | None:
+    """ONE sentence for the measurement-behind-evidence condition.
+
+    Used by the terminal's caveat box, the geo panel, the overall view and
+    the geo view, so the screen cannot say it four different ways — or, as
+    happened, say it in one place and contradict it one line above. The
+    caveat box used to print "Newest sourced geopolitical evidence is 36
+    days old" directly above a warning that evidence was dated today: the
+    36 was the age of the OLDEST MEASUREMENT, mislabelled as the newest
+    evidence.
+    """
+    if not geo:
+        return None
+    data = geo.get("data", geo)
+    gap = data.get("measurement_vs_evidence_gap_days")
+    if not gap or gap < GAP_WARN_DAYS:
+        return None
+    measured = data.get("as_of")
+    newest = (data.get("newest_sourced") or {})
+    evidence = newest.get("overall") if isinstance(newest, dict) else newest
+    return (f"GEOPOLITICAL RISK IS A FLOOR, NOT A READING. It is computed "
+            f"from measurements dated {measured}; the registry holds "
+            f"evidence dated {evidence}, {gap} days newer. Age decay is "
+            f"cutting the old measurements, so this number can FALL while "
+            f"the situation worsens. Only a new measurement fixes it.")
+
+
 def _risk_level(score: float) -> str:
     return classify(score, RISK_LEVELS)
 
