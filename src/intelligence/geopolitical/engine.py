@@ -131,6 +131,24 @@ def _check_instrument(ev: dict[str, Any], today: date) -> list[str]:
     return out
 
 
+def _measurement_gap(measured_as_of, newest_evidence) -> int | None:
+    """Days by which the newest EVIDENCE outruns the newest MEASUREMENT."""
+    from datetime import date as _d
+    # newest_sourced is a DICT of per-event and per-chokepoint dates with an
+    # "overall" key, not a date string. The first version passed the dict
+    # straight to fromisoformat, which raised, returned None, and silently
+    # disabled the very warning this exists to raise — while the score read
+    # 17.7 "low" during an active escalation.
+    if isinstance(newest_evidence, dict):
+        newest_evidence = newest_evidence.get("overall")
+    try:
+        m = _d.fromisoformat(str(measured_as_of)[:10])
+        e = _d.fromisoformat(str(newest_evidence)[:10])
+    except (TypeError, ValueError):
+        return None
+    return max(0, (e - m).days)
+
+
 def _risk_level(score: float) -> str:
     return classify(score, RISK_LEVELS)
 
@@ -453,6 +471,24 @@ class GeopoliticalIntelligenceEngine(Engine):
             # chokepoint observations; None for entries that predate the
             # source_refs schema.
             "newest_sourced": strait_status.newest_sourced(registry),
+            # MEASUREMENT vs NEWS. as_of is the newest MEASUREMENT the rubric
+            # scored from; newest_sourced is the newest DATED EVIDENCE in the
+            # registry. When evidence runs ahead of measurement, this score is
+            # describing an older world than the one the registry knows about.
+            #
+            # On 2027-01-02 that gap was 13 days and pointed the wrong way at
+            # the worst possible moment: US-Israeli strikes on Iran had
+            # resumed and explosions were reported in Bandar Abbas, Iran's
+            # main port on the Strait of Hormuz — while the newest capacity
+            # measurement was Kpler's of 2026-12-20. The score went DOWN,
+            # because age decay cut a stale reading and nothing had
+            # re-measured the strait. A risk engine that falls during an
+            # escalation is worse than one that is merely late.
+            "measurement_vs_evidence_gap_days": _measurement_gap(
+                (max(c["rubric_as_of"] for c in contributions)
+                 if rubric_mode else
+                 max(c["last_update"] for c in contributions)),
+                strait_status.newest_sourced(registry)),
             "direction_for_prices": (
                 "bullish" if risk_score >= 40
                 else "unknown" if (
@@ -470,6 +506,20 @@ class GeopoliticalIntelligenceEngine(Engine):
             "realized_impact": damping,
             "contributions": contributions,
         }
+
+        gap = data["measurement_vs_evidence_gap_days"]
+        if gap and gap >= 7:
+            warnings.append(
+                f"MEASUREMENT IS {gap} DAYS BEHIND THE EVIDENCE. This score is "
+                f"computed from measurements dated {data['as_of']}, while the "
+                f"registry holds sourced evidence dated "
+                f"{(data['newest_sourced'] or {}).get('overall')}. "
+                f"Age decay is CUTTING the older "
+                f"measurement, so this number can FALL while the situation "
+                f"worsens. Treat it as a floor, not a reading. The fix is a "
+                f"new measurement — a fresh chokepoint capacity observation — "
+                f"not a fresh headline."
+            )
         return data, sorted(set(evidence))
 
     def verify_output(self, data: dict[str, Any]) -> None:
